@@ -220,9 +220,15 @@ target='/srv/handshake/releases/<previous-numbered-release>'
 test -d "$target" && test ! -L "$target"
 case "$(basename "$target")" in [0-9][0-9][0-9][0-9]-*) ;; *) echo "target is not a numbered release" >&2; exit 1;; esac
 
-test -f "$target/package-lock.json"
-ln -sfnT /srv/handshake/shared/.env "$target/.env"
-cd "$target"
+stamp="$(date +%Y%m%d%H%M%S)-$$"
+staging="/srv/handshake/releases/.rollback-$(basename "$target")-$stamp"
+prepared="/srv/handshake/releases/$(basename "$target")-rollback-$stamp"
+test ! -e "$staging" && test ! -e "$prepared"
+mkdir "$staging"
+cp -a "$target/." "$staging/"
+test -f "$staging/package-lock.json"
+ln -sfnT /srv/handshake/shared/.env "$staging/.env"
+cd "$staging"
 npm ci
 npm run lint
 npm run typecheck
@@ -260,7 +266,8 @@ else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY
 
-ln -sfnT "$target" /srv/handshake/current
+mv "$staging" "$prepared"
+ln -sfnT "$prepared" /srv/handshake/current
 sudo systemctl restart handshake
 sudo systemctl --no-pager --full status handshake
 ```
