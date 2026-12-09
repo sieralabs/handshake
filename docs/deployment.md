@@ -135,6 +135,8 @@ plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
 if not values.get("COINGECKO_API_KEY", ""):
     raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
+if not values.get("HELIUS_API_KEY", ""):
+    raise SystemExit("HELIUS_API_KEY is required for on-chain evidence")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
@@ -164,12 +166,12 @@ COINGECKO_API_PLAN=demo
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_API_KEY=<set-secret>
 HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
-HELIUS_API_KEY=
+HELIUS_API_KEY=<set-secret>
 API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-`COINGECKO_API_PLAN` must be `demo` or `pro`, and the active Signal Card route requires `COINGECKO_API_KEY` for both plans. For `demo`, use `https://api.coingecko.com/api/v3`; the key is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted); the server-only key is sent in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
+`COINGECKO_API_PLAN` must be `demo` or `pro`, and the active Signal Card route requires `COINGECKO_API_KEY` for both plans. For `demo`, use `https://api.coingecko.com/api/v3`; the key is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted); the server-only key is sent in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius, and `HELIUS_API_KEY` is required for on-chain authority and holder evidence. These variables do not select a Solana wallet cluster.
 
 ## systemd service
 
@@ -227,8 +229,8 @@ If TLS is terminated by a trusted hosting provider in front of Nginx, do not use
 set_real_ip_from <TRUSTED_PROVIDER_CIDR>;
 real_ip_header X-Forwarded-For;
 real_ip_recursive on;
-proxy_set_header X-Real-IP $realip_remote_addr;
-proxy_set_header X-Forwarded-For $realip_remote_addr;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
 ```
 
 Do not enable this configuration for arbitrary peers. Update the allowlist from the provider's official documentation when its ingress ranges change.
@@ -237,7 +239,7 @@ Do not enable this configuration for arbitrary peers. Update the allowlist from 
 
 After a release, verify the public HTTPS URL, inspect the service journal, confirm the selected CoinGecko plan/base URL/key header behavior, and confirm Solana RPC calls use the intended environment and cluster.
 
-A rollback must prepare and validate the target release before changing `current`. It must also explicitly verify that the target has the matching provider configuration; stop rather than switching to a release with a different plan or base URL:
+A rollback must prepare and validate the target release before changing `current`. Rollback targets must satisfy the current application requirements, including nonempty CoinGecko and Helius keys in the shared environment, and must match the selected provider plan and base URL. Stop rather than switching to a release with a different provider configuration:
 
 ```bash
 set -euo pipefail
@@ -280,6 +282,8 @@ plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
 if not values.get("COINGECKO_API_KEY", ""):
     raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
+if not values.get("HELIUS_API_KEY", ""):
+    raise SystemExit("HELIUS_API_KEY is required for on-chain evidence")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
