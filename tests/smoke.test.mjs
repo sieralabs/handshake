@@ -2,13 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-test('frontend includes safe token-verification language and bilingual controls', async () => {
+test('frontend includes safe English token-verification language and presets', async () => {
   const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8');
   assert.match(page, /Send/);
   assert.match(page, /Receive/);
-  assert.match(page, /Bahasa Indonesia/);
   assert.match(page, /No blockchain lookup has run/);
-  assert.match(page, /poisoned/i);
+  assert.match(page, /hello@sieralabs\.com/);
+  assert.match(page, /github\.com\/sieralabs\/handshake/);
+  assert.doesNotMatch(page, /Bahasa Indonesia/);
 });
 
 test('service interface has no fabricated chain result', async () => {

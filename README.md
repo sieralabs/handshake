@@ -1,17 +1,66 @@
 # Handshake
 
-Handshake is a web application with CoinGecko adapters and Solana-based wallet features. The adapters are not yet connected to the page, so the current UI does not display market data; environment variables alone do not enable that integration.
+Handshake is a Solana transfer safety layer. It gives a sender a short, readable signal before they act: connect a compatible wallet, inspect an address, and pause when a token or mint does not match the identity they expected.
 
-## Requirements
+The current branch contains the production Signal Card UI, Wallet Standard connection boundary, server-side CoinGecko and Helius adapters, exact lookalike registry checks, authority-aware scoring, holder concentration evidence, input validation, and security tests. The current flow is deliberately read-only: it verifies a mint and prepares a Solana Pay receive URI, but it does not build, sign, submit, or confirm an SPL send transaction.
 
-- Node.js LTS
-- npm 10 or newer
-- A CoinGecko API key when using an authenticated CoinGecko plan
-- A Solana RPC endpoint and wallet configuration for chain features
+> **Submission status:** not submitted. This branch is documentation and submission-readiness work only. Do not describe the project as submitted until a human has completed and confirmed the submission.
+
+## Positioning
+
+### Target users
+
+- Solana users who check a token or mint address before sending or receiving assets.
+- Community moderators and support teams who need a plain-language explanation of a suspicious lookalike.
+- Wallet, payment, and token teams that want a reusable verification signal without asking users to understand raw account data.
+
+### Problem
+
+A poisoned token can reuse a familiar name or logo while using a different mint address. A wallet connection by itself does not prove token identity. Users need a visible checkpoint that compares the address they entered with trusted identity evidence before they confirm an action.
+
+### Why now
+
+Solana transfers are fast and irreversible enough that a mistaken copy-paste can become an immediate loss. Handshake turns the existing pause before confirmation into a small, reviewable signal card. The current code provides strict address validation, exact-mint checks, authority-aware scoring, and explicit handling for unknown or lookalike states. The deployed flow renders provider-backed evidence through the Signal Card route.
+
+## Current product surface
+
+Available on `work/handshake` today:
+
+- English-only Signal Card UI.
+- Send/receive workspace with address, amount, and currency fields.
+- Wallet Standard discovery and explicit user-requested wallet connection.
+- A signal-card state model: `NotConfigured`, `Genuine`, `Caution`, `LookalikeRisk`, and `Unknown`.
+- A server-side CoinGecko adapter for balances, transfers, token metadata, pools, fiat prices, and historical market charts.
+- A server-side Helius adapter for enhanced native SOL transaction history.
+- Solana SPL transfer construction, Solana Pay payload construction, HTTPS-only action links, and signature confirmation helpers.
+- Security helpers for canonical addresses, exact mint matching, token-program checks, revoked mint authority, stable API errors, and recursive secret redaction.
+
+The browser `handshakeService` is intentionally a safe seam. It displays only provider-backed evidence, keeps active mint/freeze authority risk separate from identity mismatch, and never calls a wallet signing method. A real send flow is intentionally out of scope until recipient validation, exact amount conversion, transaction preview, wallet signing, blockhash confirmation, and failure-state tests are complete.
+
+## Business model
+
+The product path is designed around a free trust signal and paid distribution:
+
+- **Free Signal Card:** one-off address checks and a readable genuine/lookalike/unknown result for individual users. The current UI renders provider-backed evidence when the server credentials are configured.
+- **Pro community:** saved checks, shared moderation workflows, team history, and higher provider limits for token communities and support teams. This is planned, not implemented.
+- **API and widget:** a paid verification API and embeddable card for wallets, explorers, payment pages, and token launch surfaces. The current server adapters are foundations, not a public billing product.
+- **Enterprise:** volume limits, audit exports, support, policy controls, and private deployment options. This is planned, not implemented.
+
+No pricing, customer count, revenue, or production SLA is claimed by this repository.
+
+## Short submission answers
+
+### How did you use CoinGecko?
+
+We use CoinGecko through a server-side adapter for token identity, USD price, 24-hour change, market cap, volume, pools, and seven-day market history. Requests validate the mint before network access, apply the configured demo or pro API-key header, enforce a timeout, and map upstream failures to stable errors. The browser renders the resulting evidence through the Signal Card endpoint with explicit CoinGecko attribution.
+
+### How did you use Solana?
+
+We use Solana for Wallet Standard discovery and explicit wallet connection, canonical public-key validation, Helius asset and authority evidence, ranked top-10 holder concentration, exact lookalike matching, Solana Pay request payloads, and read-only signal scoring. Active mint/freeze authorities reduce the safety score and force `Caution`; a known registry match produces `LookalikeRisk`. The current page does not submit or sign a transaction, and private keys never enter the application.
 
 ## Local setup
 
-Clone the repository, install the locked dependencies, and start the development server:
+Requirements: Node.js LTS and npm 10 or newer.
 
 ```bash
 git clone https://github.com/sieralabs/handshake.git
@@ -21,56 +70,100 @@ npm ci
 npm run dev
 ```
 
-The application reads runtime configuration from `.env`. Do not commit `.env` or API keys. The CI workflow runs `npm ci`, `npm run lint`, `npm run typecheck`, and `npm run build` on pull requests and branch pushes.
+The development server uses the framework default port unless `PORT` is set. Keep `.env` local and never commit API keys. The CI contract is:
 
-## CoinGecko usage
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-Use CoinGecko for market and token metadata. Keep requests behind the application server or a server-side data layer when the selected plan requires an API key. Do not expose a paid key in browser-delivered code.
-
-Set `COINGECKO_API_PLAN` to `demo` or `pro`, then set `COINGECKO_BASE_URL` to the matching API base URL. Set `COINGECKO_API_KEY` on the server when authentication is required. The public demo API can use its documented base URL and rate limits without a key. Cache responses and handle rate-limit responses so a temporary provider failure does not break the page.
-
-## Solana usage
-
-The current client does not read `SOLANA_RPC_URL`, `SOLANA_NETWORK`, or `SOLANA_PROGRAM_ID`; these variables do not configure the wallet or transfer helper. The transfer helper uses a caller-supplied Solana `Connection`. Wallet signing must remain user-controlled.
-
-The application may request a connection or signature through a compatible wallet adapter, but it must not collect or store private keys. Use `devnet` while developing and verify the network before displaying balances or sending transactions.
+For a production-shaped local check, run the commands above before `npm run start`. VPS release and rollback guidance remains in [`docs/deployment.md`](docs/deployment.md).
 
 ## Environment variables
 
+`.env.example` contains placeholders only. All provider credentials are server-only. Do not rename them to `NEXT_PUBLIC_*`, `VITE_*`, or another browser-exposed prefix.
+
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `COINGECKO_BASE_URL` | Yes for market data | CoinGecko API base URL. |
-| `COINGECKO_API_KEY` | Depends on plan | Server-side CoinGecko credential. |
-| `SOLANA_RPC_URL` | Yes for Solana features | Solana JSON-RPC endpoint. |
-| `SOLANA_NETWORK` | Yes for Solana features | Cluster name used by the app. |
-| `SOLANA_PROGRAM_ID` | If applicable | Program public key read by the app. |
-| `PORT` | No | HTTP port for the production process. Defaults to the app framework's standard port. |
+| `COINGECKO_API_PLAN` | Yes for CoinGecko adapter | `demo` or `pro`; selects the API-key header. |
+| `COINGECKO_API_KEY` | Yes for the Signal Card demo | Server-side CoinGecko credential. The shared adapter permits documented public/demo access without a key, but Helius alone cannot produce a Genuine Signal Card. |
+| `COINGECKO_BASE_URL` | Yes for CoinGecko adapter | CoinGecko API base URL matching the selected plan. |
+| `HELIUS_API_KEY` | Yes for Helius adapter | Server-side Helius credential. |
+| `HELIUS_BASE_URL` | No | Helius base URL; defaults to the mainnet API base in code. |
+| `API_TIMEOUT_MS` | No | Upstream request timeout in milliseconds. |
+| `API_MAX_LIMIT` | No | Deployment/configuration reference for maximum API page size. |
+| `SIGNAL_RATE_LIMIT_PER_MINUTE` | No | Maximum signal lookups per client per minute; defaults to 30. |
+| `PORT` | No | Production HTTP port; defaults to the framework standard. |
 
-Use a deployment secret manager or a protected VPS environment file for credentials. Public client variables should be explicitly documented by the application framework before they are exposed to the browser.
+`SOLANA_RPC_URL`, `SOLANA_NETWORK`, and `SOLANA_PROGRAM_ID` are not read by the current client. Do not claim that they configure the current wallet or transfer flow. Solana helpers receive their `Connection` and network details from their caller.
 
-## VPS deployment
+## Attribution and safety notes
 
-The supported deployment shape is a Linux VPS running the built Node application behind a TLS-terminating reverse proxy. A deployment checklist is in [`docs/deployment.md`](docs/deployment.md).
+Handshake is distributed under the [MIT License](LICENSE). CoinGecko and Helius are upstream services used through server-side adapters; follow their current attribution and API terms when the adapters are exposed in a deployed product. Solana libraries are listed in `package.json`.
 
-At a high level:
+Do not put secrets, private keys, seed phrases, or wallet signing material in the repository, screenshots, logs, or demo recording. Wallet authorization and signing must remain user-controlled.
 
-```bash
-npm ci
-npm run lint
-npm run typecheck
-npm run build
-npm run start
-```
+## Screenshot and GIF checklist
 
-Run the process under a dedicated non-root user and supervise it with systemd, Docker, or another process manager. Put Nginx, Caddy, or an equivalent reverse proxy in front of the process. Configure TLS, firewall rules, log rotation, backups, and secret rotation according to the hosting environment.
+Before submission, capture the actual build rather than a design mockup:
 
-## Milestone log
+- [ ] Hero view with the `handshake` mark, safety message, and no wallet address or secret visible.
+- [ ] English view showing the address field, amount input, read-only estimated USD value, and `NotConfigured` state when no provider is connected.
+- [ ] English view showing the safety copy and read-only transfer boundary.
+- [ ] Wallet connection attempt with a test wallet or the explicit unavailable-wallet message; never show a real balance or personal address.
+- [ ] Capture one mainnet genuine result and the public lookalike result from [`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md). Use the documented public mints rather than devnet data with the default providers.
+- [ ] A short GIF under three minutes that follows the demo script below. Remove browser extensions, API keys, cookies, and unrelated tabs from the recording.
+- [ ] Add final image/GIF paths and source commit to the submission record. Do not claim provider evidence that was not shown in the recording.
 
-- **2026-12-09 — Repository scaffold:** Added the MIT license, repository-level ignore rules, CI contract, and English setup and deployment documentation.
-- **Next — Application foundation:** Add the package manifest, lockfile, framework entry point, `.env.example`, linting, typechecking, and production start script.
-- **Planned — Data and chain integrations:** Connect CoinGecko market data and Solana RPC and wallet flows with devnet-first testing.
-- **Planned — Production hardening:** Add monitoring, rate-limit handling, secure secret management, and a repeatable VPS release process.
+## Demo script (maximum three minutes)
 
-## License
+1. **0:00–0:20 — Problem.** Say that a familiar token name or logo is not proof of the mint address. Handshake adds a review checkpoint before a transfer.
+2. **0:20–0:50 — Product.** Show the English home view. Point out the send/receive control and the safety note.
+3. **0:50–1:20 — Wallet boundary.** Click `Connect wallet`. Show either the connected Wallet Standard account in a sanitized environment or the clear unavailable-wallet state. Explain that the app requests connection only after the user clicks.
+4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. Show the live provider-backed genuine, authority caution, or known-lookalike state. Explain that the Send tab is a read-only verification boundary and does not sign or submit a transaction.
+5. **2:00–2:35 — Engineering proof.** Briefly show the server adapter boundary, exact-address/token-program checks, timeout/error mapping, and tests. Do not open `.env` or print credentials.
+6. **2:35–3:00 — Close.** State the free Signal Card path and the planned Pro community, API/widget, and enterprise paths. Say that the shown build is a readiness candidate and that submission has not been sent.
 
-This project is distributed under the [MIT License](LICENSE).
+## E2E readiness checklist
+
+- [ ] Run `npm ci` from a clean checkout.
+- [ ] Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
+- [ ] Start the app and verify the home view loads without provider credentials.
+- [ ] Verify the English UI and send/receive tabs.
+- [ ] Verify empty address does not start a check.
+- [ ] Verify a non-empty address reaches `Unknown` without creating a transaction when the provider is unavailable.
+- [ ] Verify wallet connection handles a compatible wallet, no wallet, and connection failure without exposing secrets.
+- [ ] Verify server adapters reject malformed addresses and map rate limits/timeouts to stable errors with mocked fetches.
+- [ ] Verify genuine and poisoned-lookalike fixtures, including exact mint, trusted program, and revoked authority requirements.
+- [ ] Verify deployment `.env` permissions and plan/base-URL pairing using the runbook; never print the file.
+- [ ] Verify one exact lookalike registry fixture, one active-authority caution fixture, and one unavailable-provider state in the production-shaped build.
+
+## Changelog since 1 December
+
+All listed work landed on 9 December. The integrated Signal Card slices are present on `work/handshake`.
+
+### Present on `work/handshake`
+
+- `31f1686` — require a stopped service before migration.
+- `1ff3dd9`, `a1d4bb6` — harden wallet account filtering and wallet/token validation.
+- `adab998`, `a0df452`, `4ba24ab`, `e6b2a2f` — harden deployment migration, release, rollback, and validation runbooks.
+- `909ddfd`, `1446165`, `b3bc7b7` — integrate application slices and address review findings.
+- `c67c55f` — add fixture security coverage.
+- `a9abf2a` — add Solana wallet and payment integration.
+- `a92d3b0` — add typed market-data API adapters.
+- `f6d5d73`, `7679233` — build and integrate the English transfer interface.
+
+### Integrated Signal Card slices
+
+- `6896fac` (`feature/coingecko-intelligence`) — CoinGecko market-intelligence slice.
+- `791b1cd` (`feature/monster-signal-api`) — signal-card API slice.
+- `fbcea2d` (`feature/monster-ui`) — English token signal-card UI slice.
+- `49d067b` (`feature/monster-risk`) — pure handshake risk engine.
+- `fffea78` (`feature/monster-solana`) — Helius-backed Solana mint evidence.
+
+
+## Submission readiness
+
+See [`docs/submission-readiness.md`](docs/submission-readiness.md) for the release gate, evidence inventory, integration notes, and final reviewer checklist. The repository is not a submitted application.

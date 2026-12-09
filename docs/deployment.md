@@ -133,6 +133,10 @@ for number, raw in enumerate(open(path, encoding="utf-8"), 1):
     values[match.group(1)] = match.group(2)
 plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
+if not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
+if not values.get("HELIUS_API_KEY", ""):
+    raise SystemExit("HELIUS_API_KEY is required for on-chain evidence")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
@@ -141,8 +145,6 @@ if plan == "demo":
 elif plan == "pro":
     if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
-    if not values.get("COINGECKO_API_KEY", ""):
-        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY
@@ -162,14 +164,14 @@ Create `/srv/handshake/shared/.env` with mode `0600`:
 ```dotenv
 COINGECKO_API_PLAN=demo
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
-COINGECKO_API_KEY=
+COINGECKO_API_KEY=<set-secret>
 HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
-HELIUS_API_KEY=
+HELIUS_API_KEY=<set-secret>
 API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-`COINGECKO_API_PLAN` must be `demo` or `pro`. For `demo`, use `https://api.coingecko.com/api/v3`; an API key is optional and, when supplied, is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted) and set the server-only key; the client sends it in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
+`COINGECKO_API_PLAN` must be `demo` or `pro`, and the active Signal Card route requires `COINGECKO_API_KEY` for both plans. For `demo`, use `https://api.coingecko.com/api/v3`; the key is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted); the server-only key is sent in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius, and `HELIUS_API_KEY` is required for on-chain authority and holder evidence. These variables do not select a Solana wallet cluster.
 
 ## systemd service
 
@@ -209,13 +211,35 @@ sudo journalctl -u handshake -f
 
 ## Reverse proxy and TLS
 
-Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly.
+Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly. The application uses `X-Real-IP` as its client rate-limit key, so the reverse proxy must overwrite `X-Real-IP` with the verified client address and must not pass through a client-supplied value. Also overwrite `X-Forwarded-For` with that address rather than appending to an untrusted incoming chain. Direct exposure of the Node port is not supported because clients could then influence forwarding headers.
+
+For Nginx, use the equivalent of:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+# Direct-client ingress: the peer is the client.
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+If TLS is terminated by a trusted hosting provider in front of Nginx, do not use `$remote_addr` as the client key because it may be the provider's shared address. Configure Nginx's `real_ip` module with only that provider's published ingress CIDRs, then use the module's verified address. Replace the placeholder with the provider's current ranges and keep the direct-connection overwrite when requests do not come from those peers:
+
+```nginx
+set_real_ip_from <TRUSTED_PROVIDER_CIDR>;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
+
+Do not enable this configuration for arbitrary peers. Before using this ingress mode, verify that the provider removes any client-supplied `X-Forwarded-For` chain and appends the actual client address. AWS Application Load Balancer uses append mode by default, but append alone retains the client-supplied chain and is not sufficient; use it only when a trusted upstream sanitizes the chain first. If a sanitizing proxy is used, add that proxy's published egress CIDRs to the Nginx `set_real_ip_from` allowlist alongside the other explicitly trusted ingress peers, and require it to forward the verified client address rather than the original untrusted chain. CIDR membership alone is not origin authentication: restrict the origin to the intended provider path with tenant-bound network or mTLS/authentication controls before trusting forwarded identity. Do not use preserve mode because it forwards client-supplied values unchanged. Update the allowlist from the provider's official documentation when its ingress ranges change.
 
 ## Health checks and rollback
 
 After a release, verify the public HTTPS URL, inspect the service journal, confirm the selected CoinGecko plan/base URL/key header behavior, and confirm Solana RPC calls use the intended environment and cluster.
 
-A rollback must prepare and validate the target release before changing `current`. It must also explicitly verify that the target has the matching provider configuration; stop rather than switching to a release with a different plan or base URL:
+A rollback must prepare and validate the target release before changing `current`. Rollback targets must satisfy the current application requirements, including nonempty CoinGecko and Helius keys in the shared environment, and must match the selected provider plan and base URL. Stop rather than switching to a release with a different provider configuration:
 
 ```bash
 set -euo pipefail
@@ -256,6 +280,10 @@ for number, raw in enumerate(open(path, encoding="utf-8"), 1):
     values[match.group(1)] = match.group(2)
 plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
+if not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
+if not values.get("HELIUS_API_KEY", ""):
+    raise SystemExit("HELIUS_API_KEY is required for on-chain evidence")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
@@ -264,8 +292,6 @@ if plan == "demo":
 elif plan == "pro":
     if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
-    if not values.get("COINGECKO_API_KEY", ""):
-        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY

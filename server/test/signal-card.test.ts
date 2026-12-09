@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest';
+import { buildSignalCard, isCanonicalSolanaMint, normalizeHeliusAuthority, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
+
+const mint = 'So11111111111111111111111111111111111111112';
+
+function providers(overrides: Partial<SignalProviders> = {}): SignalProviders {
+  return {
+    coinGecko: async () => ({ token: { name: 'Wrapped SOL', symbol: 'SOL' }, market: { priceUsd: 100 } }),
+    helius: async () => ({ onchain: { interface: 'Fungible' } }),
+    ...overrides
+  };
+}
+
+describe('Signal Card', () => {
+  it('normalizes Helius authority values without conflating null and missing', () => {
+    expect(normalizeHeliusAuthority(null)).toBeNull();
+    expect(normalizeHeliusAuthority(undefined)).toBeUndefined();
+    expect(normalizeHeliusAuthority('Authority111')).toBe('Authority111');
+  });
+
+  it('accepts only canonical Solana mints', () => {
+    expect(isCanonicalSolanaMint(mint)).toBe(true);
+    expect(isCanonicalSolanaMint('not-a-mint')).toBe(false);
+    expect(isCanonicalSolanaMint('So1111111111111111111111111111111111111111')).toBe(false);
+  });
+
+  it('aggregates mocked provider evidence without fabricating fields', async () => {
+    const card = await buildSignalCard(mint, providers(), new Date('2026-12-09T14:00:00.000Z'));
+    expect(card.status).toBe('verified');
+    expect(card.score).toBe(100);
+    expect(card.confidence).toBe(100);
+    expect(card.market[0].data).toEqual({ priceUsd: 100 });
+    expect(card.onchain[0].data).toEqual({ interface: 'Fungible' });
+    expect(card.checkedAt).toBe('2026-12-09T14:00:00.000Z');
+    expect(card.sources).toEqual(['coingecko', 'helius']);
+  });
+
+  it('reports partial freshness and provider error state', async () => {
+    const card = await buildSignalCard(mint, providers({ coinGecko: async () => { throw new ProviderFailure('not_configured', 'CoinGecko is not configured.'); } }));
+    expect(card.status).toBe('caution');
+    expect(card.freshness).toBe('partial');
+    expect(card.errors).toEqual([{ source: 'coingecko', code: 'not_configured', message: 'CoinGecko is not configured.' }]);
+    expect(card.market).toEqual([]);
+  });
+
+  it('does not claim evidence when both providers fail', async () => {
+    const card = await buildSignalCard(mint, providers({
+      coinGecko: async () => { throw new ProviderFailure('not_configured', 'CoinGecko is not configured.'); },
+      helius: async () => { throw new ProviderFailure('not_configured', 'Helius is not configured.'); }
+    }));
+    expect(card.status).toBe('error');
+    expect(card.score).toBeNull();
+    expect(card.freshness).toBe('unavailable');
+    expect(card.token).toEqual([]);
+  });
+
+  it('deducts active authorities and preserves named Top-10 holder evidence', async () => {
+    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', authorities: { mintAuthority: 'MintAuth', freezeAuthority: 'FreezeAuth' }, holderConcentration: { status: 'available', value: { top10Share: 0.41 } } } }) }));
+    expect(card.score).toBe(40);
+    expect(card.status).toBe('caution');
+    expect(card.reasons).toEqual(expect.arrayContaining(['Mint authority is active.', 'Freeze authority is active.']));
+    expect((card.onchain[0].data.holderConcentration as { value: { top10Share: number } }).value.top10Share).toBe(0.41);
+  });
+
+  it('preserves revoked authorities as explicit null and keeps the card verified', async () => {
+    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null } }) }));
+    expect(card.status).toBe('verified');
+    expect(card.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'REVOKED_MINT_AUTHORITY' }),
+      expect.objectContaining({ code: 'REVOKED_FREEZE_AUTHORITY' })
+    ]));
+  });
+
+  it('turns an injected exact lookalike match into caution', async () => {
+    const card = await buildSignalCard(mint, providers({ lookalike: async () => ({ match: { identityKey: 'x', enteredMint: mint, canonicalMint: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb' } }) }));
+    expect(card.status).toBe('caution');
+    expect(card.reasons.some((reason) => reason.includes('known lookalike'))).toBe(true);
+  });
+
+  it('preserves a lookalike caution when both providers fail', async () => {
+    const card = await buildSignalCard(mint, providers({
+      coinGecko: async () => { throw new ProviderFailure('request_failed', 'CoinGecko unavailable.'); },
+      helius: async () => { throw new ProviderFailure('request_failed', 'Helius unavailable.'); },
+      lookalike: async () => ({ match: { identityKey: 'x', enteredMint: mint, canonicalMint: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb' } })
+    }));
+    expect(card.status).toBe('caution');
+    expect(card.score).toBeNull();
+    expect(card.checks.some((check) => check.code === 'KNOWN_LOOKALIKE')).toBe(true);
+  });
+});

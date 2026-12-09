@@ -25,6 +25,18 @@ export interface StandardWalletLike {
   features: WalletFeatureLike;
 }
 
+interface LegacySolanaProvider {
+  isPhantom?: boolean;
+  isSolflare?: boolean;
+  connect(): Promise<{ publicKey?: { toString(): string } }>;
+  on?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
+  removeListener?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
+}
+
+interface WalletEventsFeature {
+  on(event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void): () => void;
+}
+
 export interface WalletSelection {
   wallet: StandardWalletLike;
   account: WalletAccountLike;
@@ -39,13 +51,71 @@ export function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof navigator !== "undefined";
 }
 
+function legacyWallet(): StandardWalletLike | undefined {
+  const browserWindow = window as Window & { solana?: LegacySolanaProvider; solflare?: LegacySolanaProvider };
+  const provider = browserWindow.solflare ?? browserWindow.solana;
+  if (!provider?.connect) return undefined;
+  const listeners = new Set<(props: { accounts?: readonly WalletAccountLike[] }) => void>();
+  let bridgeBound = false;
+  let onAccountChanged: ((publicKey?: { toString(): string } | null) => void) | undefined;
+  let onDisconnect: (() => void) | undefined;
+  const wallet: StandardWalletLike = {
+    name: provider.isSolflare ? 'Solflare' : provider.isPhantom ? 'Phantom' : 'Solana wallet',
+    chains: ['solana:mainnet'],
+    accounts: [],
+    features: {
+      'standard:connect': {
+        connect: async () => {
+          const result = await provider.connect();
+          const address = result.publicKey?.toString();
+          const accounts = address ? [{ address, chains: ['solana:mainnet'] }] : [];
+          wallet.accounts = accounts;
+          for (const listener of listeners) listener({ accounts });
+          return { accounts };
+        }
+      },
+      'standard:events': {
+        on: (event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void) => {
+          if (event !== 'change') return () => undefined;
+          listeners.add(listener);
+          if (!bridgeBound) {
+            bridgeBound = true;
+            onAccountChanged = (publicKey?: { toString(): string } | null) => {
+              const address = publicKey?.toString();
+              wallet.accounts = address ? [{ address, chains: ['solana:mainnet'] }] : [];
+              for (const subscriber of listeners) subscriber({ accounts: wallet.accounts });
+            };
+            onDisconnect = () => onAccountChanged?.(null);
+            provider.on?.('accountChanged', onAccountChanged);
+            provider.on?.('disconnect', onDisconnect);
+          }
+          return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0 && bridgeBound) {
+              if (onAccountChanged) provider.removeListener?.('accountChanged', onAccountChanged);
+              if (onDisconnect) provider.removeListener?.('disconnect', onDisconnect);
+              onAccountChanged = undefined;
+              onDisconnect = undefined;
+              bridgeBound = false;
+            }
+          };
+        }
+      }
+    }
+  };
+  return wallet;
+}
+
 /** Discover Wallet Standard wallets only in a browser; SSR returns an empty list. */
 export async function discoverWallets(): Promise<readonly StandardWalletLike[]> {
   if (!isBrowser()) return [];
   try {
     const standardApp = await import("@wallet-standard/app");
     const wallets = standardApp.getWallets().get();
-    return wallets as unknown as readonly StandardWalletLike[];
+    const compatible = wallets as unknown as readonly StandardWalletLike[];
+    if (compatible.some(isSolanaCompatible)) return compatible;
+    const fallback = legacyWallet();
+    return fallback ? [...compatible, fallback] : compatible;
   } catch {
     // The app can run without the optional Wallet Standard package or without wallets.
     return [];
@@ -65,13 +135,28 @@ export async function getReadOnlyWallet(name?: string): Promise<WalletSelection 
 }
 
 /** Request wallet authorization only when the caller explicitly asks to connect. */
-export async function connectWallet(name?: string): Promise<WalletSelection | null> {
+export async function connectWallet(name?: string, timeoutMs = 15_000): Promise<WalletSelection | null> {
   const wallet = await findWallet(name);
   const connect = wallet?.features?.["standard:connect"] as ConnectFeature | undefined;
   if (!wallet || !connect?.connect) return null;
-  const result = await connect.connect();
-  const account = result.accounts.find((candidate) => (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:')));
-  return account ? { wallet, account } : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Wallet connection timed out. Unlock Phantom/Solflare and try again.'));
+    }, timeoutMs);
+  });
+  try {
+    const result = await Promise.race([connect.connect(), timeoutPromise]);
+    const account = result.accounts.find((candidate) =>
+      (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:'))
+    );
+    if (!account) {
+      throw new Error('Wallet connection did not approve a Solana account.');
+    }
+    return { wallet, account };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export function hasWalletFeature(wallet: StandardWalletLike, feature: string): boolean {
