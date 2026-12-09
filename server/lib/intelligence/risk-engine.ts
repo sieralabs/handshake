@@ -186,9 +186,11 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
     }
   }
 
-  if (solana?.mintAuthority !== undefined) {
+  const mintAuthorityActive = typeof solana?.mintAuthority === 'string' && solana.mintAuthority.trim().length > 0;
+  const freezeAuthorityActive = typeof solana?.freezeAuthority === 'string' && solana.freezeAuthority.trim().length > 0;
+  if (solana?.mintAuthority !== undefined && (solana.mintAuthority === null || mintAuthorityActive)) {
     availableSignals += 1;
-    if (solana.mintAuthority !== null) {
+    if (mintAuthorityActive) {
       addReason(reasons, 'ACTIVE_MINT_AUTHORITY', 'Mint authority is active.', 'warning');
       negativeSignals += 2;
     } else {
@@ -196,9 +198,9 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
       addReason(reasons, 'SUPPORTING_EVIDENCE', 'Mint authority is revoked.', 'positive');
     }
   }
-  if (solana?.freezeAuthority !== undefined) {
+  if (solana?.freezeAuthority !== undefined && (solana.freezeAuthority === null || freezeAuthorityActive)) {
     availableSignals += 1;
-    if (solana.freezeAuthority !== null) {
+    if (freezeAuthorityActive) {
       addReason(reasons, 'ACTIVE_FREEZE_AUTHORITY', 'Freeze authority is active.', 'warning');
       negativeSignals += 2;
     } else {

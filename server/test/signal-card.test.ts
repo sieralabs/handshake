@@ -62,6 +62,21 @@ describe('Signal Card', () => {
     expect((card.onchain[0].data.holderConcentration as { value: { top10Share: number } }).value.top10Share).toBe(0.41);
   });
 
+  it('does not verify USDC while both authorities are active', async () => {
+    const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+    const card = await buildSignalCard(usdc, providers({
+      helius: async () => ({
+        onchain: { mintAuthority: 'USDCMintAuthority', freezeAuthority: 'USDCFreezeAuthority' }
+      })
+    }));
+    expect(card.score).toBeLessThan(100);
+    expect(card.status).not.toBe('verified');
+    expect(card.reasons).toEqual(expect.arrayContaining([
+      'Mint authority is active.',
+      'Freeze authority is active.'
+    ]));
+  });
+
   it('preserves revoked authorities as explicit null and keeps the card verified', async () => {
     const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null } }) }));
     expect(card.status).toBe('verified');

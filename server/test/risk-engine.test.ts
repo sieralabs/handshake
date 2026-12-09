@@ -53,6 +53,16 @@ describe('risk engine', () => {
     expect(result.score).toBeLessThan(100);
   });
 
+  it('ignores blank authority values instead of treating them as active', () => {
+    const result = evaluateRisk({
+      market: { address: MINT, canonicalAddress: MINT, liquidityUsd: 50_000, topHolderPercent: 20, observedAt: NOW },
+      solana: { mintAddress: MINT, mintAuthority: '  ', freezeAuthority: '', observedAt: NOW },
+      now: NOW,
+    });
+    expect(result.reasons.some((reason) => reason.code === 'ACTIVE_MINT_AUTHORITY')).toBe(false);
+    expect(result.reasons.some((reason) => reason.code === 'ACTIVE_FREEZE_AUTHORITY')).toBe(false);
+  });
+
   it('keeps differently cased addresses distinct', () => {
     const result = evaluateRisk({
       market: { address: MINT.toLowerCase(), canonicalAddress: MINT, observedAt: NOW },
