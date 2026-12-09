@@ -29,7 +29,7 @@ The initial scaffold does not yet include `package.json`, `package-lock.json`, o
 
 Use CoinGecko for market and token metadata. Keep requests behind the application server or a server-side data layer when the selected plan requires an API key. Do not expose a paid key in browser-delivered code.
 
-Set `COINGECKO_API_URL` to the API base URL for the selected plan. Set `COINGECKO_API_KEY` on the server when authentication is required. The public demo API can use its documented base URL and rate limits without a key. Cache responses and handle rate-limit responses so a temporary provider failure does not break the page.
+Set `COINGECKO_BASE_URL` to the API base URL for the selected plan. Set `COINGECKO_API_KEY` on the server when authentication is required. The public demo API can use its documented base URL and rate limits without a key. Cache responses and handle rate-limit responses so a temporary provider failure does not break the page.
 
 ## Solana usage
 
@@ -41,7 +41,7 @@ Wallet signing must remain user-controlled. The application may request a connec
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `COINGECKO_API_URL` | Yes for market data | CoinGecko API base URL. |
+| `COINGECKO_BASE_URL` | Yes for market data | CoinGecko API base URL. |
 | `COINGECKO_API_KEY` | Depends on plan | Server-side CoinGecko credential. |
 | `SOLANA_RPC_URL` | Yes for Solana features | Solana JSON-RPC endpoint. |
 | `SOLANA_NETWORK` | Yes for Solana features | Cluster name used by the app. |

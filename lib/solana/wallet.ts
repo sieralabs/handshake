@@ -66,7 +66,7 @@ export async function connectWallet(name?: string): Promise<WalletSelection | nu
   if (!wallet || !connect?.connect) return null;
   const result = await connect.connect();
   const account = result.accounts[0];
-  return account ? { wallet: { ...wallet, accounts: result.accounts }, account } : null;
+  return account ? { wallet, account } : null;
 }
 
 export function hasWalletFeature(wallet: StandardWalletLike, feature: string): boolean {

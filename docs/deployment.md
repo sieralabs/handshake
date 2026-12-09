@@ -16,36 +16,42 @@ Install Node.js LTS from the distribution's supported source. Keep the Node majo
 
 ## Release steps
 
-Run these commands as the deployment user:
+Run these commands as the deployment user. Build and validate in a new release directory; switch `current` only after all checks pass:
 
 ```bash
-cd /srv/handshake/current
-git fetch --tags origin
-git checkout <release-commit-or-tag>
+set -euo pipefail
+cd /srv/handshake
+release="releases/$(git rev-parse --short FETCH_HEAD 2>/dev/null || date +%Y%m%d%H%M%S)"
+mkdir -p "$release"
+git clone --no-checkout . "$release"
+git -C "$release" checkout <release-commit-or-tag>
+ln -sfn /srv/handshake/shared/.env "$release/.env"
+cd "$release"
 npm ci
 npm run lint
 npm run typecheck
+npm test
 npm run build
-sudo systemctl restart handshake
-sudo systemctl --no-pager --full status handshake
+ln -sfn "$release" /srv/handshake/current
+sudo systemctl restart handshake && sudo systemctl --no-pager --full status handshake
 ```
 
-A release should stop if dependency installation, linting, typechecking, or the production build fails. Keep the previous release available until the new process passes its health check, so rollback only requires switching the active release and restarting the service.
+Keep the previous release available until the new process passes its health check. After the restart, verify the public HTTPS URL and service journal before removing the previous release.
 
 ## Environment
 
 Create `/srv/handshake/shared/.env` with mode `0600`. Set values appropriate for the deployment:
 
 ```dotenv
-COINGECKO_API_URL=https://api.coingecko.com/api/v3
+COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_API_KEY=
-SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-SOLANA_NETWORK=mainnet-beta
-SOLANA_PROGRAM_ID=
+HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
+HELIUS_API_KEY=
+API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-Do not commit this file or print it in deployment logs. Use a provider-managed secret store when one is available. Use a devnet RPC endpoint and `SOLANA_NETWORK=devnet` for a staging deployment.
+Do not commit this file or print it in deployment logs. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure the Helius provider; they do not change a Solana wallet cluster. Cluster selection belongs to the wallet/RPC configuration in the application and must be checked separately.
 
 ## systemd service
 
@@ -98,11 +104,13 @@ After a release, verify the public HTTPS URL, inspect the service journal, and c
 To roll back, check out the previous known-good release, reinstall its lockfile dependencies, rebuild it, and restart the service:
 
 ```bash
+set -euo pipefail
+cd /srv/handshake
+ln -sfn /srv/handshake/releases/<previous-release> /srv/handshake/current
 cd /srv/handshake/current
-git checkout <previous-release>
 npm ci
 npm run build
-sudo systemctl restart handshake
+sudo systemctl restart handshake && sudo systemctl --no-pager --full status handshake
 ```
 
 Keep application logs and VPS metrics outside the repository. Alert on repeated process restarts, upstream rate limits, failed RPC calls, and certificate renewal errors.
