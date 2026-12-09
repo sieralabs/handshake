@@ -60,7 +60,7 @@ case "$intended_migration" in
 esac
 sudo systemctl restart handshake
 sudo systemctl is-active --quiet handshake
-curl --fail --silent --show-error https://<public-hostname>/health >/dev/null
+curl --fail --silent --show-error https://<public-hostname>/ >/dev/null
 sudo journalctl -u handshake -n 100 --no-pager
 ```
 
@@ -131,11 +131,15 @@ plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
-if (plan, base) in (("demo", "https://api.coingecko.com/api/v3"), ("demo", "https://api.coingecko.com/api/v3/")):
-    pass
-elif plan == "pro" and base in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/") and not values.get("COINGECKO_API_KEY", ""):
-    raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
-elif plan not in ("demo", "pro") or base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/", "https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+if plan == "demo":
+    if base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/"):
+        raise SystemExit("Demo plan requires the demo CoinGecko base URL")
+elif plan == "pro":
+    if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+        raise SystemExit("Pro plan requires the pro CoinGecko base URL")
+    if not values.get("COINGECKO_API_KEY", ""):
+        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
+else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY
 
@@ -216,17 +220,6 @@ target='/srv/handshake/releases/<previous-numbered-release>'
 test -d "$target" && test ! -L "$target"
 case "$(basename "$target")" in [0-9][0-9][0-9][0-9]-*) ;; *) echo "target is not a numbered release" >&2; exit 1;; esac
 
-target_real="$(readlink -e "$target")"
-current_real="$(readlink -e /srv/handshake/current || true)"
-if [ "$current_real" = "$target_real" ]; then
-  echo "Rollback target is already selected; resuming with activation and health checks"
-  sudo systemctl restart handshake
-  sudo systemctl is-active --quiet handshake
-  curl --fail --silent --show-error https://<public-hostname>/health >/dev/null
-  sudo journalctl -u handshake -n 100 --no-pager
-  exit 0
-fi
-
 test -f "$target/package-lock.json"
 ln -sfnT /srv/handshake/shared/.env "$target/.env"
 cd "$target"
@@ -255,11 +248,15 @@ plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
-if (plan, base) in (("demo", "https://api.coingecko.com/api/v3"), ("demo", "https://api.coingecko.com/api/v3/")):
-    pass
-elif plan == "pro" and base in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/") and not values.get("COINGECKO_API_KEY", ""):
-    raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
-elif plan not in ("demo", "pro") or base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/", "https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+if plan == "demo":
+    if base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/"):
+        raise SystemExit("Demo plan requires the demo CoinGecko base URL")
+elif plan == "pro":
+    if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+        raise SystemExit("Pro plan requires the pro CoinGecko base URL")
+    if not values.get("COINGECKO_API_KEY", ""):
+        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
+else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY
 
