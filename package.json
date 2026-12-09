@@ -14,19 +14,19 @@
   "dependencies": {
     "@solana/spl-memo": "^0.3.1",
     "@solana/spl-token": "^0.4.15",
-    "@solana/web3.js": "^1.98.4",
+    "@solana/web3.js": "1.99.0",
     "@wallet-standard/app": "^1.1.1",
-    "next": "15.2.9",
+    "next": "15.5.29",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "@types/node": "22.10.2",
+    "@types/node": "22.12.0",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "eslint": "8.57.1",
-    "eslint-config-next": "15.2.9",
+    "eslint-config-next": "15.5.29",
     "typescript": "5.7.2",
-    "vitest": "2.1.8"
+    "vitest": "2.1.9"
   }
 }
