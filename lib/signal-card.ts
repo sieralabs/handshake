@@ -307,6 +307,10 @@ export async function buildSignalCard(
 
 const JSON_HEADERS = { accept: 'application/json' };
 
+export function normalizeHeliusAuthority(value: unknown): string | null | undefined {
+  return typeof value === 'string' ? value : value === null ? null : undefined;
+}
+
 async function fetchJson(url: string, init?: RequestInit): Promise<Record<string, unknown>> {
   const response = await fetch(url, { ...init, headers: { ...JSON_HEADERS, ...init?.headers }, signal: AbortSignal.timeout(8_000) });
   if (!response.ok) throw new ProviderFailure('request_failed', `Provider returned HTTP ${response.status}.`);
@@ -397,16 +401,8 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const decimals = typeof tokenInfo?.decimals === 'number' ? tokenInfo.decimals : undefined;
       const rawSupply = typeof tokenInfo?.supply === 'number' || typeof tokenInfo?.supply === 'string' ? Number(tokenInfo.supply) : undefined;
       const supplyUi = rawSupply !== undefined && Number.isFinite(rawSupply) && decimals !== undefined ? rawSupply / 10 ** decimals : undefined;
-      const mintAuthority = typeof tokenInfo?.mint_authority === 'string'
-        ? tokenInfo.mint_authority
-        : tokenInfo?.mint_authority === null
-          ? null
-          : undefined;
-      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string'
-        ? tokenInfo.freeze_authority
-        : tokenInfo?.freeze_authority === null
-          ? null
-          : undefined;
+      const mintAuthority = normalizeHeliusAuthority(tokenInfo?.mint_authority);
+      const freezeAuthority = normalizeHeliusAuthority(tokenInfo?.freeze_authority);
       const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
 
       let top10Share: number | undefined;

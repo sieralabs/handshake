@@ -133,6 +133,8 @@ for number, raw in enumerate(open(path, encoding="utf-8"), 1):
     values[match.group(1)] = match.group(2)
 plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
+if not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
@@ -141,8 +143,6 @@ if plan == "demo":
 elif plan == "pro":
     if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
-    if not values.get("COINGECKO_API_KEY", ""):
-        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY
@@ -162,14 +162,14 @@ Create `/srv/handshake/shared/.env` with mode `0600`:
 ```dotenv
 COINGECKO_API_PLAN=demo
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
-COINGECKO_API_KEY=
+COINGECKO_API_KEY=<set-secret>
 HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
 HELIUS_API_KEY=
 API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-`COINGECKO_API_PLAN` must be `demo` or `pro`. For `demo`, use `https://api.coingecko.com/api/v3`; an API key is optional and, when supplied, is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted) and set the server-only key; the client sends it in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
+`COINGECKO_API_PLAN` must be `demo` or `pro`, and the active Signal Card route requires `COINGECKO_API_KEY` for both plans. For `demo`, use `https://api.coingecko.com/api/v3`; the key is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted); the server-only key is sent in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
 
 ## systemd service
 
@@ -209,16 +209,29 @@ sudo journalctl -u handshake -f
 
 ## Reverse proxy and TLS
 
-Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly. The application uses `X-Real-IP` as its client rate-limit key, so the reverse proxy must overwrite `X-Real-IP` with the connection peer address and must not pass through a client-supplied value. Also overwrite `X-Forwarded-For` with the peer address rather than appending to an untrusted incoming chain. Direct exposure of the Node port is not supported because clients could then influence forwarding headers.
+Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly. The application uses `X-Real-IP` as its client rate-limit key, so the reverse proxy must overwrite `X-Real-IP` with the verified client address and must not pass through a client-supplied value. Also overwrite `X-Forwarded-For` with that address rather than appending to an untrusted incoming chain. Direct exposure of the Node port is not supported because clients could then influence forwarding headers.
 
 For Nginx, use the equivalent of:
 
 ```nginx
 proxy_set_header Host $host;
 proxy_set_header X-Forwarded-Proto $scheme;
+# Direct-client ingress: the peer is the client.
 proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $remote_addr;
 ```
+
+If TLS is terminated by a trusted hosting provider in front of Nginx, do not use `$remote_addr` as the client key because it may be the provider's shared address. Configure Nginx's `real_ip` module with only that provider's published ingress CIDRs, then use the module's verified address. Replace the placeholder with the provider's current ranges and keep the direct-connection overwrite when requests do not come from those peers:
+
+```nginx
+set_real_ip_from <TRUSTED_PROVIDER_CIDR>;
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+proxy_set_header X-Real-IP $realip_remote_addr;
+proxy_set_header X-Forwarded-For $realip_remote_addr;
+```
+
+Do not enable this configuration for arbitrary peers. Update the allowlist from the provider's official documentation when its ingress ranges change.
 
 ## Health checks and rollback
 
@@ -265,6 +278,8 @@ for number, raw in enumerate(open(path, encoding="utf-8"), 1):
     values[match.group(1)] = match.group(2)
 plan = values.get("COINGECKO_API_PLAN", "")
 base = values.get("COINGECKO_BASE_URL", "")
+if not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required by the Signal Card route")
 if not plan or not base:
     raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
 if plan == "demo":
@@ -273,8 +288,6 @@ if plan == "demo":
 elif plan == "pro":
     if base not in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
-    if not values.get("COINGECKO_API_KEY", ""):
-        raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
 PY

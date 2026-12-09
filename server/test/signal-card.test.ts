@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSignalCard, isCanonicalSolanaMint, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
+import { buildSignalCard, isCanonicalSolanaMint, normalizeHeliusAuthority, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
 
 const mint = 'So11111111111111111111111111111111111111112';
 
@@ -12,6 +12,12 @@ function providers(overrides: Partial<SignalProviders> = {}): SignalProviders {
 }
 
 describe('Signal Card', () => {
+  it('normalizes Helius authority values without conflating null and missing', () => {
+    expect(normalizeHeliusAuthority(null)).toBeNull();
+    expect(normalizeHeliusAuthority(undefined)).toBeUndefined();
+    expect(normalizeHeliusAuthority('Authority111')).toBe('Authority111');
+  });
+
   it('accepts only canonical Solana mints', () => {
     expect(isCanonicalSolanaMint(mint)).toBe(true);
     expect(isCanonicalSolanaMint('not-a-mint')).toBe(false);

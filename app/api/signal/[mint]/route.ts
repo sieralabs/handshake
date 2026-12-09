@@ -24,13 +24,6 @@ function pruneClientRequests(now: number): void {
   }
 }
 
-function makeRoomForClient(client: string): void {
-  if (clientRequests.has(client) || clientRequests.size < MAX_CLIENT_BUCKETS) return;
-  const oldest = [...clientRequests.entries()]
-    .sort(([, left], [, right]) => (left.at(-1) ?? 0) - (right.at(-1) ?? 0))[0];
-  if (oldest && oldest[0] !== client) clientRequests.delete(oldest[0]);
-}
-
 export async function GET(request: Request, context: { params: Promise<{ mint: string }> }) {
   const { mint } = await context.params;
   if (!isCanonicalSolanaMint(mint)) {
@@ -50,6 +43,12 @@ export async function GET(request: Request, context: { params: Promise<{ mint: s
       { status: 429, headers: { 'retry-after': String(retryAfter) } }
     );
   }
+  if (!clientRequests.has(client) && clientRequests.size >= MAX_CLIENT_BUCKETS) {
+    return NextResponse.json(
+      { error: { code: 'rate_limit_capacity', message: 'Verification rate-limit capacity is temporarily full. Please retry shortly.' } },
+      { status: 429, headers: { 'retry-after': '60' } }
+    );
+  }
   if (activeLookups >= MAX_ACTIVE_LOOKUPS) {
     return NextResponse.json(
       { error: { code: 'lookup_capacity', message: 'Verification capacity is temporarily full. Please retry shortly.' } },
@@ -57,7 +56,6 @@ export async function GET(request: Request, context: { params: Promise<{ mint: s
     );
   }
 
-  makeRoomForClient(client);
   clientRequests.set(client, [...recent, now]);
   activeLookups += 1;
   try {
