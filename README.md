@@ -1,6 +1,6 @@
 # Handshake
 
-Handshake is a web application that brings market data from CoinGecko together with Solana-based wallet and network features.
+Handshake is a web application with CoinGecko adapters and Solana-based wallet features. The adapters are not yet connected to the page, so the current UI does not display market data; environment variables alone do not enable that integration.
 
 ## Requirements
 

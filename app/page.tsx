@@ -40,7 +40,7 @@ export default function Home() {
     if (!events?.on) return;
     return events.on('change', ({ accounts }) => {
       if (accounts === undefined) return;
-      const account = accounts[0];
+      const account = accounts.find((candidate) => (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:')));
       setWallet(account ? { wallet: wallet.wallet, account } : null);
     });
   }, [wallet]);
