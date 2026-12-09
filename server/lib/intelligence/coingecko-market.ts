@@ -159,9 +159,17 @@ export async function getMarketIntelligence(tokenId: string, options: MarketInte
   const attribution: MarketAttribution = { provider: 'CoinGecko', url: 'https://www.coingecko.com/en/api', fetchedAt: new Date(fetchedAtMs).toISOString(), freshnessMs: 0 };
   const client = options.client ?? coingeckoClient();
   let lookupId = tokenId;
-  if (isMint) {
-    const resolved = await genuineMintContract(tokenId, client);
-    if (typeof resolved.id === 'string' && resolved.id) lookupId = resolved.id;
+  try {
+    if (isMint) {
+      const resolved = await genuineMintContract(tokenId, client);
+      const attributes = resolved.attributes as { coingecko_coin_id?: unknown } | undefined;
+      if (typeof attributes?.coingecko_coin_id !== 'string' || !attributes.coingecko_coin_id) {
+        return failure(new ApiError('DATA_UNAVAILABLE', 'CoinGecko did not resolve this Solana mint to a coin ID', 502), attribution);
+      }
+      lookupId = attributes.coingecko_coin_id;
+    }
+  } catch (error) {
+    return failure(error, attribution);
   }
   const [tokenResult, priceResult, poolsResult] = await Promise.allSettled([
     fetchTokenInfo(lookupId, client),

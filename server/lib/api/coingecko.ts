@@ -3,7 +3,7 @@ import { coingeckoClient, type HttpClient } from './client.js';
 import { contractId, currency, dateRange, mintAddress, positiveLimit, solanaAddress } from './validation.js';
 export interface Transfer { tx_hash?: string; from_address?: string; to_address?: string; token_address?: string; amount?: string | number; timestamp?: number; [key:string]: unknown }
 export interface Balance { token_address?: string; balance?: string | number; value_usd?: number; [key:string]: unknown }
-export interface TokenInfo { id?: string; name?: string; symbol?: string; address?: string; decimals?: number; image?: string; [key:string]: unknown }
+export interface TokenInfo { id?: string; name?: string; symbol?: string; address?: string; decimals?: number; image?: string; attributes?: { coingecko_coin_id?: string; [key: string]: unknown }; [key:string]: unknown }
 export interface Pool { address?: string; name?: string; base_token_price_usd?: string; quote_token_price_usd?: string; [key:string]: unknown }
 export interface MarketChart { prices: Array<[number, number]>; market_caps?: Array<[number, number]>; total_volumes?: Array<[number, number]> }
 export type FiatPrice = Record<string, Record<string, number>>;

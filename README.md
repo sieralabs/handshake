@@ -94,6 +94,7 @@ For a production-shaped local check, run the commands above before `npm run star
 | `HELIUS_BASE_URL` | No | Helius base URL; defaults to the mainnet API base in code. |
 | `API_TIMEOUT_MS` | No | Upstream request timeout in milliseconds. |
 | `API_MAX_LIMIT` | No | Deployment/configuration reference for maximum API page size. |
+| `SIGNAL_RATE_LIMIT_PER_MINUTE` | No | Maximum signal lookups per client per minute; defaults to 30. |
 | `PORT` | No | Production HTTP port; defaults to the framework standard. |
 
 `SOLANA_RPC_URL`, `SOLANA_NETWORK`, and `SOLANA_PROGRAM_ID` are not read by the current client. Do not claim that they configure the current wallet or transfer flow. Solana helpers receive their `Connection` and network details from their caller.
@@ -109,10 +110,10 @@ Do not put secrets, private keys, seed phrases, or wallet signing material in th
 Before submission, capture the actual build rather than a design mockup:
 
 - [ ] Hero view with the `handshake` mark, safety message, and no wallet address or secret visible.
-- [ ] English view showing the address field, amount/currency controls, and `NotConfigured` state when no provider is connected.
+- [ ] English view showing the address field, amount input, read-only estimated USD value, and `NotConfigured` state when no provider is connected.
 - [ ] English view showing the safety copy and read-only transfer boundary.
 - [ ] Wallet connection attempt with a test wallet or the explicit unavailable-wallet message; never show a real balance or personal address.
-- [ ] If the provider-backed signal slice is merged, capture one genuine and one lookalike result using fixtures or devnet data, with the mint address visible only when it is safe to share.
+- [ ] Capture one mainnet genuine result and the public lookalike result from [`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md). Use the documented public mints rather than devnet data with the default providers.
 - [ ] A short GIF under three minutes that follows the demo script below. Remove browser extensions, API keys, cookies, and unrelated tabs from the recording.
 - [ ] Add final image/GIF paths and source commit to the submission record. Do not claim provider evidence that was not shown in the recording.
 

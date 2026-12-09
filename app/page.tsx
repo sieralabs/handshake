@@ -308,7 +308,9 @@ export default function Home() {
       if (requestId !== requestIdRef.current || mintRef.current !== trimmed) return;
       setResult(next);
       setStatus(next.status);
-      setVerifiedMint(next.status === 'Genuine' ? trimmed : null);
+      const hasMintAuthorityCheck = next.checks?.some((check) => check.code === 'ACTIVE_MINT_AUTHORITY' || check.code === 'REVOKED_MINT_AUTHORITY');
+      const hasFreezeAuthorityCheck = next.checks?.some((check) => check.code === 'ACTIVE_FREEZE_AUTHORITY' || check.code === 'REVOKED_FREEZE_AUTHORITY');
+      setVerifiedMint(next.status === 'Genuine' && hasMintAuthorityCheck && hasFreezeAuthorityCheck ? trimmed : null);
       recordRecent(trimmed, next.symbol ?? next.tokenName ?? shorten(trimmed));
     } catch {
       if (requestId !== requestIdRef.current || mintRef.current !== trimmed) return;
@@ -321,6 +323,7 @@ export default function Home() {
   async function connect() {
     setConnecting(true);
     setWalletError(null);
+    setWallet(null);
     try {
       const selection = await connectWallet();
       if (!selection) {
@@ -352,14 +355,11 @@ export default function Home() {
   }
 
   function clear() {
-    requestIdRef.current += 1;
+    invalidateInspection();
     mintRef.current = '';
     setMint('');
     setAmount('');
     setInputError(null);
-    setResult(null);
-    setStatus('NotConfigured');
-    setVerifiedMint(null);
     setCopiedKey(null);
   }
 
@@ -655,7 +655,7 @@ export default function Home() {
                     {!wallet
                       ? 'Connect a Solana wallet to choose the receive recipient.'
                       : verifiedMint !== mint.trim()
-                        ? 'Inspect this mint successfully before generating a request URI.'
+                        ? 'Inspect this mint and confirm both authority checks before generating a verified request URI.'
                         : amountError ?? 'Enter a valid mint address above to generate a Solana Pay URI.'}
                   </p>
                 )}
@@ -720,7 +720,7 @@ export default function Home() {
               <>
                 <div className="signal-top-row">
                   <div className="token-identity-head">
-                    {result?.imageUrl && !imgFailed ? (
+                    {result?.status === 'Genuine' && result.imageUrl && !imgFailed ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={result.imageUrl}

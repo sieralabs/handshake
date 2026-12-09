@@ -73,6 +73,22 @@ export class ProviderFailure extends Error {
   }
 }
 
+function normalizedMarketPrice(data: Record<string, unknown>): number | undefined {
+  const direct = data.priceUsd;
+  if (typeof direct === 'number' && Number.isFinite(direct)) return direct;
+  const marketData = data.market_data as { current_price?: Record<string, unknown> } | undefined;
+  const nested = marketData?.current_price?.usd;
+  return typeof nested === 'number' && Number.isFinite(nested) ? nested : undefined;
+}
+
+function normalizedMarketVolume(data: Record<string, unknown>): number | undefined {
+  const direct = data.volume24hUsd;
+  if (typeof direct === 'number' && Number.isFinite(direct)) return direct;
+  const marketData = data.market_data as { total_volume?: Record<string, unknown> } | undefined;
+  const nested = marketData?.total_volume?.usd;
+  return typeof nested === 'number' && Number.isFinite(nested) ? nested : undefined;
+}
+
 function buildStructuredChecks(
   token: SignalEvidence[],
   market: SignalEvidence[],
@@ -106,12 +122,10 @@ function buildStructuredChecks(
     }
   }
 
-  const marketData = market[0]?.data?.market_data as
-    | { current_price?: Record<string, number>; total_volume?: Record<string, number>; market_cap?: Record<string, number> }
-    | undefined;
-  const priceUsd = marketData?.current_price?.usd;
-  const volUsd = marketData?.total_volume?.usd;
-  if (typeof priceUsd === 'number' && Number.isFinite(priceUsd)) {
+  const marketPayload = market[0]?.data;
+  const priceUsd = marketPayload ? normalizedMarketPrice(marketPayload) : undefined;
+  const volUsd = marketPayload ? normalizedMarketVolume(marketPayload) : undefined;
+  if (priceUsd !== undefined) {
     checks.push({
       code: 'MARKET_ACTIVE',
       label: 'Active CoinGecko market',
@@ -236,14 +250,7 @@ export async function buildSignalCard(
 
   const evidenceCount = token.length + market.length + onchain.length;
   const sources = payloads.map(({ source }) => source);
-  const hasMarket = market.some((entry) => {
-    const data = entry.data;
-    const marketData = data.market_data as { current_price?: Record<string, unknown> } | undefined;
-    const directPrice = data.priceUsd;
-    const nestedPrice = marketData?.current_price?.usd;
-    return (typeof directPrice === 'number' && Number.isFinite(directPrice)) ||
-      (typeof nestedPrice === 'number' && Number.isFinite(nestedPrice));
-  });
+  const hasMarket = market.some((entry) => normalizedMarketPrice(entry.data) !== undefined);
   const hasOnchain = onchain.length > 0;
   const checks = buildStructuredChecks(token, market, onchain, errors);
 

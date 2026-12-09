@@ -54,4 +54,11 @@ describe('CoinGecko market intelligence', () => {
     const result = await getMarketIntelligence(tokenId, { client });
     expect(result.status).toBe('ok');
   });
+
+  it('returns structured unavailable evidence when a mint has no CoinGecko coin ID', async () => {
+    const mint = 'So11111111111111111111111111111111111111112';
+    const client = clientFor({ [`onchain/networks/solana/tokens/${mint}`]: { data: { attributes: {} } } });
+    const result = await getMarketIntelligence(mint, { client });
+    expect(result).toMatchObject({ status: 'error', error: { code: 'DATA_UNAVAILABLE', httpStatus: 502 } });
+  });
 });

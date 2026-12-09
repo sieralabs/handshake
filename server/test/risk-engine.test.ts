@@ -50,6 +50,7 @@ describe('risk engine', () => {
       now: NOW,
     });
     expect(result.status).toBe('Caution');
+    expect(result.score).toBeLessThan(100);
   });
 
   it('keeps differently cased addresses distinct', () => {

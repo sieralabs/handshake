@@ -240,7 +240,8 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
         ? 'Genuine'
         : 'Unknown';
   const confidence = Math.min(1, Math.max(0, (addressEvidence + availableSignals) / 7));
-  const score = sufficientForScore ? Math.max(0, Math.min(100, Math.round(100 - negativeSignals * 15 + positiveSignals * 8))) : undefined;
+  const positiveScore = Math.min(100, positiveSignals * 20);
+  const score = sufficientForScore ? Math.max(0, Math.min(100, Math.round(positiveScore - negativeSignals * 15))) : undefined;
 
   return { status, ...(score === undefined ? {} : { score }), confidence, freshness, ...(age === undefined ? {} : { freshnessAgeMs: age }), reasons };
 }

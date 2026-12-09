@@ -148,6 +148,10 @@ export const handshakeService: HandshakeService = {
             total_volume?: Record<string, number>;
           }
         | undefined;
+      const priceUsd = typeof marketData.priceUsd === 'number' ? marketData.priceUsd : md?.current_price?.usd;
+      const change24h = typeof marketData.change24h === 'number' ? marketData.change24h : md?.price_change_percentage_24h;
+      const marketCapUsd = typeof marketData.marketCapUsd === 'number' ? marketData.marketCapUsd : md?.market_cap?.usd;
+      const volume24hUsd = typeof marketData.volume24hUsd === 'number' ? marketData.volume24hUsd : md?.total_volume?.usd;
       const sparkline = Array.isArray(marketData.sparkline)
         ? (marketData.sparkline as unknown[]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
         : undefined;
@@ -183,10 +187,10 @@ export const handshakeService: HandshakeService = {
         riskReasons: data.reasons,
         checks: Array.isArray(data.checks) ? data.checks : undefined,
         market: {
-          priceUsd: md?.current_price?.usd,
-          change24h: md?.price_change_percentage_24h,
-          marketCapUsd: md?.market_cap?.usd,
-          volume24hUsd: md?.total_volume?.usd,
+          priceUsd,
+          change24h,
+          marketCapUsd,
+          volume24hUsd,
           sparkline
         },
         onChain: {

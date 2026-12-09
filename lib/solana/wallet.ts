@@ -29,6 +29,12 @@ interface LegacySolanaProvider {
   isPhantom?: boolean;
   isSolflare?: boolean;
   connect(): Promise<{ publicKey?: { toString(): string } }>;
+  on?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
+  removeListener?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
+}
+
+interface WalletEventsFeature {
+  on(event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void): () => void;
 }
 
 export interface WalletSelection {
@@ -49,7 +55,9 @@ function legacyWallet(): StandardWalletLike | undefined {
   const browserWindow = window as Window & { solana?: LegacySolanaProvider; solflare?: LegacySolanaProvider };
   const provider = browserWindow.solflare ?? browserWindow.solana;
   if (!provider?.connect) return undefined;
-  return {
+  const listeners = new Set<(props: { accounts?: readonly WalletAccountLike[] }) => void>();
+  let bridgeBound = false;
+  const wallet: StandardWalletLike = {
     name: provider.isSolflare ? 'Solflare' : provider.isPhantom ? 'Phantom' : 'Solana wallet',
     chains: ['solana:mainnet'],
     accounts: [],
@@ -58,11 +66,32 @@ function legacyWallet(): StandardWalletLike | undefined {
         connect: async () => {
           const result = await provider.connect();
           const address = result.publicKey?.toString();
-          return { accounts: address ? [{ address, chains: ['solana:mainnet'] }] : [] };
+          const accounts = address ? [{ address, chains: ['solana:mainnet'] }] : [];
+          wallet.accounts = accounts;
+          for (const listener of listeners) listener({ accounts });
+          return { accounts };
+        }
+      },
+      'standard:events': {
+        on: (event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void) => {
+          if (event !== 'change') return () => undefined;
+          listeners.add(listener);
+          if (!bridgeBound) {
+            bridgeBound = true;
+            const update = (publicKey?: { toString(): string } | null) => {
+              const address = publicKey?.toString();
+              wallet.accounts = address ? [{ address, chains: ['solana:mainnet'] }] : [];
+              for (const subscriber of listeners) subscriber({ accounts: wallet.accounts });
+            };
+            provider.on?.('accountChanged', update);
+            provider.on?.('disconnect', () => update(null));
+          }
+          return () => listeners.delete(listener);
         }
       }
     }
   };
+  return wallet;
 }
 
 /** Discover Wallet Standard wallets only in a browser; SSR returns an empty list. */
