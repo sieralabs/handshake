@@ -14,12 +14,21 @@ export interface ProviderError {
   message: string;
 }
 
+export interface SignalCheck {
+  code: string;
+  label: string;
+  detail: string;
+  severity: 'positive' | 'warning' | 'negative' | 'neutral';
+  source: 'coingecko' | 'helius' | 'handshake';
+}
+
 export interface SignalCard {
   mint: string;
   status: SignalStatus;
   score: number | null;
   confidence: number | null;
   reasons: string[];
+  checks: SignalCheck[];
   token: SignalEvidence[];
   market: SignalEvidence[];
   onchain: SignalEvidence[];
@@ -62,6 +71,128 @@ export class ProviderFailure extends Error {
   }
 }
 
+function buildStructuredChecks(
+  token: SignalEvidence[],
+  market: SignalEvidence[],
+  onchain: SignalEvidence[],
+  errors: ProviderError[]
+): SignalCheck[] {
+  const checks: SignalCheck[] = [];
+
+  if (token.length > 0) {
+    const cgToken = token.find((t) => t.source === 'coingecko')?.data;
+    const hToken = token.find((t) => t.source === 'helius')?.data;
+    const cgSym = typeof cgToken?.symbol === 'string' ? cgToken.symbol.trim().toLowerCase() : null;
+    const hMeta = hToken?.metadata as Record<string, unknown> | undefined;
+    const hSym = typeof hMeta?.symbol === 'string' ? hMeta.symbol.trim().toLowerCase() : null;
+    if (cgSym && hSym && cgSym !== hSym) {
+      checks.push({
+        code: 'SYMBOL_MISMATCH',
+        label: 'Symbol mismatch across sources',
+        detail: `CoinGecko reports ${cgSym.toUpperCase()} while on-chain metadata reports ${hSym.toUpperCase()}.`,
+        severity: 'warning',
+        source: 'handshake'
+      });
+    } else {
+      checks.push({
+        code: 'IDENTITY_PRESENT',
+        label: 'Token identity verified',
+        detail: 'Metadata resolved for the requested canonical mint address.',
+        severity: 'positive',
+        source: token[0].source
+      });
+    }
+  }
+
+  const marketData = market[0]?.data?.market_data as
+    | { current_price?: Record<string, number>; total_volume?: Record<string, number>; market_cap?: Record<string, number> }
+    | undefined;
+  const priceUsd = marketData?.current_price?.usd;
+  const volUsd = marketData?.total_volume?.usd;
+  if (typeof priceUsd === 'number' && Number.isFinite(priceUsd)) {
+    checks.push({
+      code: 'MARKET_ACTIVE',
+      label: 'Active CoinGecko market',
+      detail:
+        typeof volUsd === 'number' && volUsd < 10_000
+          ? 'Market price found, but 24h volume is thin (< $10,000).'
+          : 'Live USD market context and volume returned by CoinGecko.',
+      severity: typeof volUsd === 'number' && volUsd < 10_000 ? 'warning' : 'positive',
+      source: 'coingecko'
+    });
+  } else {
+    checks.push({
+      code: 'NO_MARKET',
+      label: 'No CoinGecko market context',
+      detail: 'No verified market pricing was returned for this mint.',
+      severity: 'warning',
+      source: 'coingecko'
+    });
+  }
+
+  const oc = onchain[0]?.data;
+  if (oc) {
+    if ('mintAuthority' in oc) {
+      const activeMint = typeof oc.mintAuthority === 'string' && oc.mintAuthority.length > 0;
+      checks.push({
+        code: activeMint ? 'ACTIVE_MINT_AUTHORITY' : 'REVOKED_MINT_AUTHORITY',
+        label: activeMint ? 'Mint authority active' : 'Mint authority revoked',
+        detail: activeMint
+          ? 'An authority key can still mint additional supply.'
+          : 'Supply is fixed; mint authority is disabled.',
+        severity: activeMint ? 'warning' : 'positive',
+        source: 'helius'
+      });
+    }
+    if ('freezeAuthority' in oc) {
+      const activeFreeze = typeof oc.freezeAuthority === 'string' && oc.freezeAuthority.length > 0;
+      checks.push({
+        code: activeFreeze ? 'ACTIVE_FREEZE_AUTHORITY' : 'REVOKED_FREEZE_AUTHORITY',
+        label: activeFreeze ? 'Freeze authority active' : 'Freeze authority disabled',
+        detail: activeFreeze
+          ? 'An authority key can freeze token accounts.'
+          : 'Token accounts cannot be frozen by an issuer.',
+        severity: activeFreeze ? 'warning' : 'positive',
+        source: 'helius'
+      });
+    }
+    if (typeof oc.top10Share === 'number' && Number.isFinite(oc.top10Share)) {
+      const pct = (oc.top10Share * 100).toFixed(1);
+      checks.push({
+        code: oc.top10Share > 0.5 ? 'CONCENTRATED_HOLDERS' : 'DISTRIBUTED_HOLDERS',
+        label: `Top-10 holders control ${pct}%`,
+        detail:
+          oc.top10Share > 0.5
+            ? 'Over half of observed supply is concentrated in the top 10 accounts.'
+            : 'Observed largest-account distribution is below 50%.',
+        severity: oc.top10Share > 0.5 ? 'warning' : 'positive',
+        source: 'helius'
+      });
+    }
+    if (!('mintAuthority' in oc) && !('freezeAuthority' in oc)) {
+      checks.push({
+        code: 'ONCHAIN_METADATA',
+        label: 'On-chain asset verified',
+        detail: 'Asset account returned by Helius.',
+        severity: 'positive',
+        source: 'helius'
+      });
+    }
+  }
+
+  for (const err of errors) {
+    checks.push({
+      code: `${err.source.toUpperCase()}_UNAVAILABLE`,
+      label: `${err.source === 'coingecko' ? 'CoinGecko' : 'Helius'} unavailable`,
+      detail: err.message,
+      severity: 'negative',
+      source: err.source
+    });
+  }
+
+  return checks;
+}
+
 export async function buildSignalCard(
   mint: string,
   providers: SignalProviders,
@@ -89,13 +220,29 @@ export async function buildSignalCard(
   const sources = payloads.map(({ source }) => source);
   const hasMarket = market.length > 0;
   const hasOnchain = onchain.length > 0;
-  const score = evidenceCount === 0 ? null : Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0));
-  const status: SignalStatus = errors.length === 2 ? 'error' : evidenceCount === 0 ? 'unknown' : score !== null && score >= 80 ? 'verified' : 'caution';
+  const checks = buildStructuredChecks(token, market, onchain, errors);
+
+  let score = evidenceCount === 0 ? null : Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0));
+  if (score !== null && checks.some((c) => c.code === 'SYMBOL_MISMATCH')) {
+    score = Math.max(0, score - 25);
+  }
+  const status: SignalStatus =
+    errors.length === 2
+      ? 'error'
+      : evidenceCount === 0
+        ? 'unknown'
+        : score !== null && score >= 80
+          ? 'verified'
+          : 'caution';
+
   const reasons = errors.length
     ? errors.map((error) => `${error.source}: ${error.message}`)
     : evidenceCount === 0
       ? ['No provider evidence was returned.']
-      : [hasOnchain ? 'On-chain metadata was returned by Helius.' : 'No on-chain evidence was returned.', hasMarket ? 'Market data was returned by CoinGecko.' : 'No market evidence was returned.'];
+      : [
+          hasOnchain ? 'On-chain metadata was returned by Helius.' : 'No on-chain evidence was returned.',
+          hasMarket ? 'Market data was returned by CoinGecko.' : 'No market evidence was returned.'
+        ];
 
   return {
     mint,
@@ -103,6 +250,7 @@ export async function buildSignalCard(
     score,
     confidence: score === null ? null : Math.round((sources.length / 2) * 100),
     reasons,
+    checks,
     token,
     market,
     onchain,
@@ -132,17 +280,106 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const baseUrl = (process.env.COINGECKO_BASE_URL ?? 'https://api.coingecko.com/api/v3').replace(/\/+$/, '');
       const plan = process.env.COINGECKO_API_PLAN ?? 'demo';
       const header = plan === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
-      const body = await fetchJson(`${baseUrl}/coins/solana/contract/${mint}`, { headers: { [header]: apiKey } });
-      return { token: { name: body.name, symbol: body.symbol, image: body.image }, market: { market_data: body.market_data, last_updated: body.last_updated } };
+
+      const [coinRes, chartRes] = await Promise.allSettled([
+        fetchJson(`${baseUrl}/coins/solana/contract/${mint}`, { headers: { [header]: apiKey } }),
+        fetchJson(`${baseUrl}/coins/solana/contract/${mint}/market_chart?vs_currency=usd&days=7`, { headers: { [header]: apiKey } })
+      ]);
+
+      if (coinRes.status === 'rejected') throw coinRes.reason;
+      const body = coinRes.value;
+      const md = body.market_data as Record<string, unknown> | undefined;
+      const currentPrice = (md?.current_price as Record<string, number> | undefined)?.usd;
+      const marketCap = (md?.market_cap as Record<string, number> | undefined)?.usd;
+      const totalVolume = (md?.total_volume as Record<string, number> | undefined)?.usd;
+      const change24h = typeof md?.price_change_percentage_24h === 'number' ? md.price_change_percentage_24h : undefined;
+
+      let sparkline: number[] | undefined;
+      if (chartRes.status === 'fulfilled' && Array.isArray(chartRes.value.prices)) {
+        const rawPrices = (chartRes.value.prices as unknown[])
+          .map((pt) => (Array.isArray(pt) && typeof pt[1] === 'number' ? pt[1] : null))
+          .filter((v): v is number => v !== null && Number.isFinite(v));
+        if (rawPrices.length > 1) {
+          const step = Math.max(1, Math.floor(rawPrices.length / 24));
+          sparkline = rawPrices.filter((_, idx) => idx % step === 0 || idx === rawPrices.length - 1).slice(0, 25);
+        }
+      }
+
+      return {
+        token: {
+          name: body.name,
+          symbol: body.symbol,
+          image: body.image,
+          coingeckoUrl: typeof body.id === 'string' ? `https://www.coingecko.com/en/coins/${encodeURIComponent(body.id)}` : undefined
+        },
+        market: {
+          market_data: {
+            current_price: currentPrice !== undefined ? { usd: currentPrice } : undefined,
+            price_change_percentage_24h: change24h,
+            market_cap: marketCap !== undefined ? { usd: marketCap } : undefined,
+            total_volume: totalVolume !== undefined ? { usd: totalVolume } : undefined
+          },
+          sparkline,
+          last_updated: body.last_updated
+        }
+      };
     },
     async helius() {
       const apiKey = process.env.HELIUS_API_KEY;
       if (!apiKey) throw new ProviderFailure('not_configured', 'Helius is not configured.');
       const baseUrl = (process.env.HELIUS_BASE_URL ?? 'https://api-mainnet.helius-rpc.com').replace(/\/+$/, '');
-      const body = await fetchJson(`${baseUrl}/?api-key=${encodeURIComponent(apiKey)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'signal-card', method: 'getAsset', params: { id: mint } }) });
-      const result = body.result;
+      const rpcUrl = `${baseUrl}/?api-key=${encodeURIComponent(apiKey)}`;
+
+      const [assetRes, largestRes] = await Promise.allSettled([
+        fetchJson(rpcUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 'signal-card-asset', method: 'getAsset', params: { id: mint } })
+        }),
+        fetchJson(rpcUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 'signal-card-holders', method: 'getTokenLargestAccounts', params: [mint] })
+        })
+      ]);
+
+      if (assetRes.status === 'rejected') throw assetRes.reason;
+      const result = assetRes.value.result as Record<string, unknown> | undefined;
       if (!result || typeof result !== 'object') throw new ProviderFailure('invalid_response', 'Helius returned no asset metadata.');
-      return { token: { ...(result as Record<string, unknown>).content as Record<string, unknown> }, onchain: { interface: (result as Record<string, unknown>).interface, ownership: (result as Record<string, unknown>).ownership, authorities: (result as Record<string, unknown>).authorities } };
+
+      const tokenInfo = result.token_info as Record<string, unknown> | undefined;
+      const decimals = typeof tokenInfo?.decimals === 'number' ? tokenInfo.decimals : undefined;
+      const rawSupply = typeof tokenInfo?.supply === 'number' || typeof tokenInfo?.supply === 'string' ? Number(tokenInfo.supply) : undefined;
+      const supplyUi = rawSupply !== undefined && Number.isFinite(rawSupply) && decimals !== undefined ? rawSupply / 10 ** decimals : undefined;
+      const mintAuthority = typeof tokenInfo?.mint_authority === 'string' ? tokenInfo.mint_authority : null;
+      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string' ? tokenInfo.freeze_authority : null;
+      const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
+
+      let top10Share: number | undefined;
+      if (largestRes.status === 'fulfilled' && rawSupply && rawSupply > 0) {
+        const lResult = largestRes.value.result as { value?: Array<{ amount?: string }> } | undefined;
+        const top10Sum = (lResult?.value ?? [])
+          .slice(0, 10)
+          .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+        if (Number.isFinite(top10Sum) && top10Sum > 0) {
+          top10Share = Math.min(1, top10Sum / rawSupply);
+        }
+      }
+
+      return {
+        token: { ...(result.content as Record<string, unknown> | undefined) },
+        onchain: {
+          interface: result.interface,
+          ownership: result.ownership,
+          authorities: result.authorities,
+          decimals,
+          supplyUi,
+          mintAuthority,
+          freezeAuthority,
+          tokenProgram,
+          top10Share
+        }
+      };
     }
   };
 }

@@ -72,7 +72,9 @@ export async function discoverWallets(): Promise<readonly StandardWalletLike[]> 
     const standardApp = await import("@wallet-standard/app");
     const wallets = standardApp.getWallets().get();
     const compatible = wallets as unknown as readonly StandardWalletLike[];
-    return compatible.length ? compatible : (legacyWallet() ? [legacyWallet() as StandardWalletLike] : []);
+    if (compatible.some(isSolanaCompatible)) return compatible;
+    const fallback = legacyWallet();
+    return fallback ? [...compatible, fallback] : compatible;
   } catch {
     // The app can run without the optional Wallet Standard package or without wallets.
     return [];
@@ -92,13 +94,28 @@ export async function getReadOnlyWallet(name?: string): Promise<WalletSelection 
 }
 
 /** Request wallet authorization only when the caller explicitly asks to connect. */
-export async function connectWallet(name?: string): Promise<WalletSelection | null> {
+export async function connectWallet(name?: string, timeoutMs = 15_000): Promise<WalletSelection | null> {
   const wallet = await findWallet(name);
   const connect = wallet?.features?.["standard:connect"] as ConnectFeature | undefined;
   if (!wallet || !connect?.connect) return null;
-  const result = await connect.connect();
-  const account = result.accounts.find((candidate) => (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:')));
-  return account ? { wallet, account } : null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('Wallet connection timed out. Unlock Phantom/Solflare and try again.'));
+    }, timeoutMs);
+  });
+  try {
+    const result = await Promise.race([connect.connect(), timeoutPromise]);
+    const account = result.accounts.find((candidate) =>
+      (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:'))
+    );
+    if (!account) {
+      throw new Error('Wallet connection did not approve a Solana account.');
+    }
+    return { wallet, account };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export function hasWalletFeature(wallet: StandardWalletLike, feature: string): boolean {
