@@ -1,0 +1,87 @@
+import { PublicKey } from "@solana/web3.js";
+
+/** Wallet Standard boundaries. This module never touches browser globals at import time. */
+
+export interface WalletAccountLike {
+  address: string;
+  publicKey?: Uint8Array;
+  chains?: readonly string[];
+}
+
+export interface WalletFeatureLike {
+  [feature: string]: unknown;
+}
+
+export interface ConnectFeature {
+  connect(input?: unknown): Promise<{ accounts: readonly WalletAccountLike[] }>;
+}
+
+export interface StandardWalletLike {
+  version?: string;
+  name: string;
+  icon?: string;
+  chains?: readonly string[];
+  accounts: readonly WalletAccountLike[];
+  features: WalletFeatureLike;
+}
+
+export interface WalletSelection {
+  wallet: StandardWalletLike;
+  account: WalletAccountLike;
+}
+
+function isSolanaCompatible(wallet: StandardWalletLike): boolean {
+  const chains = [...(wallet.chains ?? []), ...(wallet.accounts ?? []).flatMap((account) => account.chains ?? [])];
+  return chains.some((chain) => chain === 'solana' || chain.startsWith('solana:'));
+}
+
+export function isBrowser(): boolean {
+  return typeof window !== "undefined" && typeof navigator !== "undefined";
+}
+
+/** Discover Wallet Standard wallets only in a browser; SSR returns an empty list. */
+export async function discoverWallets(): Promise<readonly StandardWalletLike[]> {
+  if (!isBrowser()) return [];
+  try {
+    const standardApp = await import("@wallet-standard/app");
+    const wallets = standardApp.getWallets().get();
+    return wallets as unknown as readonly StandardWalletLike[];
+  } catch {
+    // The app can run without the optional Wallet Standard package or without wallets.
+    return [];
+  }
+}
+
+export async function findWallet(name?: string): Promise<StandardWalletLike | undefined> {
+  const wallets = (await discoverWallets()).filter(isSolanaCompatible);
+  return name ? wallets.find((wallet) => wallet.name === name) : wallets[0];
+}
+
+/** Return the first account without requesting authorization or signing. */
+export async function getReadOnlyWallet(name?: string): Promise<WalletSelection | null> {
+  const wallet = await findWallet(name);
+  const account = wallet?.accounts?.[0];
+  return wallet && account ? { wallet, account } : null;
+}
+
+/** Request wallet authorization only when the caller explicitly asks to connect. */
+export async function connectWallet(name?: string): Promise<WalletSelection | null> {
+  const wallet = await findWallet(name);
+  const connect = wallet?.features?.["standard:connect"] as ConnectFeature | undefined;
+  if (!wallet || !connect?.connect) return null;
+  const result = await connect.connect();
+  const account = result.accounts.find((candidate) => (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:')));
+  return account ? { wallet, account } : null;
+}
+
+export function hasWalletFeature(wallet: StandardWalletLike, feature: string): boolean {
+  return Boolean(wallet.features && feature in wallet.features);
+}
+
+export function walletAddress(selection: WalletSelection | null): string | null {
+  return selection?.account.address ?? null;
+}
+
+export function toPublicKey(address: string): PublicKey {
+  return new PublicKey(address);
+}
