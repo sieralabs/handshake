@@ -23,7 +23,11 @@ If `/srv/handshake/current` is an existing directory rather than a symlink, stop
 ```bash
 set -euo pipefail
 cd /srv/handshake
-sudo systemctl stop handshake || true
+sudo systemctl stop handshake
+if sudo systemctl is-active --quiet handshake; then
+  echo "Refusing migration: handshake service is still active" >&2
+  exit 1
+fi
 if [ -L current ]; then
   echo "current is already a release symlink"
 elif [ -d current ]; then
