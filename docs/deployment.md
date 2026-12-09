@@ -233,7 +233,7 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $remote_addr;
 ```
 
-Do not enable this configuration for arbitrary peers. Before using this ingress mode, verify that the provider removes any client-supplied `X-Forwarded-For` chain and appends the actual client address. AWS Application Load Balancer uses append mode by default; do not use preserve mode because it forwards client-supplied values unchanged. Update the allowlist from the provider's official documentation when its ingress ranges change.
+Do not enable this configuration for arbitrary peers. Before using this ingress mode, verify that the provider removes any client-supplied `X-Forwarded-For` chain and appends the actual client address. AWS Application Load Balancer uses append mode by default, but append alone retains the client-supplied chain and is not sufficient; use it only when a trusted upstream sanitizes the chain first. Do not use preserve mode because it forwards client-supplied values unchanged. Update the allowlist from the provider's official documentation when its ingress ranges change.
 
 ## Health checks and rollback
 
