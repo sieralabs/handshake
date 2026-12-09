@@ -134,8 +134,8 @@ function buildStructuredChecks(
 
   const oc = onchain[0]?.data;
   if (oc) {
-    if ('mintAuthority' in oc) {
-      const activeMint = typeof oc.mintAuthority === 'string' && oc.mintAuthority.length > 0;
+    if (oc.mintAuthority === null || (typeof oc.mintAuthority === 'string' && oc.mintAuthority.length > 0)) {
+      const activeMint = typeof oc.mintAuthority === 'string';
       checks.push({
         code: activeMint ? 'ACTIVE_MINT_AUTHORITY' : 'REVOKED_MINT_AUTHORITY',
         label: activeMint ? 'Mint authority active' : 'Mint authority revoked',
@@ -146,8 +146,8 @@ function buildStructuredChecks(
         source: 'helius'
       });
     }
-    if ('freezeAuthority' in oc) {
-      const activeFreeze = typeof oc.freezeAuthority === 'string' && oc.freezeAuthority.length > 0;
+    if (oc.freezeAuthority === null || (typeof oc.freezeAuthority === 'string' && oc.freezeAuthority.length > 0)) {
+      const activeFreeze = typeof oc.freezeAuthority === 'string';
       checks.push({
         code: activeFreeze ? 'ACTIVE_FREEZE_AUTHORITY' : 'REVOKED_FREEZE_AUTHORITY',
         label: activeFreeze ? 'Freeze authority active' : 'Freeze authority disabled',
@@ -219,19 +219,31 @@ export async function buildSignalCard(
     if (payload.value?.onchain) {
       const data = payload.value.onchain;
       const authorities = data.authorities && typeof data.authorities === 'object' ? data.authorities as Record<string, unknown> : undefined;
+      const normalized = { ...data };
+      if (!('mintAuthority' in normalized) && authorities && 'mintAuthority' in authorities) {
+        normalized.mintAuthority = authorities.mintAuthority;
+      }
+      if (!('freezeAuthority' in normalized) && authorities && 'freezeAuthority' in authorities) {
+        normalized.freezeAuthority = authorities.freezeAuthority;
+      }
       onchain.push({
         source: payload.source,
         kind: 'onchain',
-        data: authorities
-          ? { ...data, mintAuthority: data.mintAuthority ?? authorities.mintAuthority, freezeAuthority: data.freezeAuthority ?? authorities.freezeAuthority }
-          : data
+        data: normalized
       });
     }
   }
 
   const evidenceCount = token.length + market.length + onchain.length;
   const sources = payloads.map(({ source }) => source);
-  const hasMarket = market.length > 0;
+  const hasMarket = market.some((entry) => {
+    const data = entry.data;
+    const marketData = data.market_data as { current_price?: Record<string, unknown> } | undefined;
+    const directPrice = data.priceUsd;
+    const nestedPrice = marketData?.current_price?.usd;
+    return (typeof directPrice === 'number' && Number.isFinite(directPrice)) ||
+      (typeof nestedPrice === 'number' && Number.isFinite(nestedPrice));
+  });
   const hasOnchain = onchain.length > 0;
   const checks = buildStructuredChecks(token, market, onchain, errors);
 
@@ -244,16 +256,17 @@ export async function buildSignalCard(
   if (lookalike?.match) {
     checks.push({ code: 'KNOWN_LOOKALIKE', label: 'Known lookalike mint', detail: `This mint is listed as an impersonation of ${lookalike.match.canonicalMint}.`, severity: 'negative', source: 'handshake' });
   }
-  const status: SignalStatus =
-    errors.length === 2
+  const status: SignalStatus = lookalike?.match
+    ? 'caution'
+    : errors.length === 2
       ? 'error'
       : evidenceCount === 0
         ? 'unknown'
-        : lookalike?.match || activeMintAuthority || activeFreezeAuthority
+        : activeMintAuthority || activeFreezeAuthority
           ? 'caution'
           : score !== null && score >= 80
-          ? 'verified'
-          : 'caution';
+            ? 'verified'
+            : 'caution';
 
   const reasons = errors.length
     ? errors.map((error) => `${error.source}: ${error.message}`)
@@ -377,8 +390,8 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const decimals = typeof tokenInfo?.decimals === 'number' ? tokenInfo.decimals : undefined;
       const rawSupply = typeof tokenInfo?.supply === 'number' || typeof tokenInfo?.supply === 'string' ? Number(tokenInfo.supply) : undefined;
       const supplyUi = rawSupply !== undefined && Number.isFinite(rawSupply) && decimals !== undefined ? rawSupply / 10 ** decimals : undefined;
-      const mintAuthority = typeof tokenInfo?.mint_authority === 'string' ? tokenInfo.mint_authority : null;
-      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string' ? tokenInfo.freeze_authority : null;
+      const mintAuthority = typeof tokenInfo?.mint_authority === 'string' ? tokenInfo.mint_authority : undefined;
+      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string' ? tokenInfo.freeze_authority : undefined;
       const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
 
       let top10Share: number | undefined;

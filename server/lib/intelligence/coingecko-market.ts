@@ -1,6 +1,6 @@
 import { coingeckoClient, type HttpClient } from '../api/client.js';
 import { ApiError } from '../api/errors.js';
-import { pools as fetchPools, tokenInfo as fetchTokenInfo, fiatPrice } from '../api/coingecko.js';
+import { genuineMintContract, pools as fetchPools, tokenInfo as fetchTokenInfo, fiatPrice } from '../api/coingecko.js';
 import { contractId, currency, mintAddress } from '../api/validation.js';
 
 export type IntelligenceStatus = 'ok' | 'partial' | 'error';
@@ -78,6 +78,7 @@ interface RawPool {
   total_reserve_in_usd?: unknown;
   base_token_price_usd?: unknown;
   quote_token_price_usd?: unknown;
+  attributes?: Record<string, unknown>;
 }
 
 interface CacheEntry { expiresAt: number; result: MarketIntelligenceResult }
@@ -111,13 +112,19 @@ export function normalizeToken(value: unknown, requestedId: string): MarketToken
 export function normalizePools(value: unknown): MarketPool[] {
   const unwrapped = unwrap(value as RawPool[] | { data?: RawPool[] });
   if (!Array.isArray(unwrapped)) return [];
-  return unwrapped.filter((pool): pool is RawPool => !!pool && typeof pool === 'object').map((pool) => ({
-    ...(typeof pool.address === 'string' ? { address: pool.address } : {}),
-    ...(typeof pool.name === 'string' ? { name: pool.name } : {}),
-    ...(numberOrUndefined(pool.reserve_in_usd ?? pool.total_reserve_in_usd) !== undefined ? { liquidityUsd: numberOrUndefined(pool.reserve_in_usd ?? pool.total_reserve_in_usd) } : {}),
-    ...(numberOrUndefined(pool.base_token_price_usd) !== undefined ? { baseTokenPriceUsd: numberOrUndefined(pool.base_token_price_usd) } : {}),
-    ...(numberOrUndefined(pool.quote_token_price_usd) !== undefined ? { quoteTokenPriceUsd: numberOrUndefined(pool.quote_token_price_usd) } : {}),
-  }));
+  return unwrapped.filter((pool): pool is RawPool => !!pool && typeof pool === 'object').map((pool) => {
+    const raw = pool.attributes && typeof pool.attributes === 'object' ? { ...pool, ...pool.attributes } : pool;
+    const liquidity = numberOrUndefined(raw.reserve_in_usd ?? raw.total_reserve_in_usd);
+    const basePrice = numberOrUndefined(raw.base_token_price_usd);
+    const quotePrice = numberOrUndefined(raw.quote_token_price_usd);
+    return {
+      ...(typeof raw.address === 'string' ? { address: raw.address } : {}),
+      ...(typeof raw.name === 'string' ? { name: raw.name } : {}),
+      ...(liquidity !== undefined ? { liquidityUsd: liquidity } : {}),
+      ...(basePrice !== undefined ? { baseTokenPriceUsd: basePrice } : {}),
+      ...(quotePrice !== undefined ? { quoteTokenPriceUsd: quotePrice } : {}),
+    };
+  });
 }
 
 function failure(error: unknown, attribution: MarketAttribution): MarketIntelligenceFailure {
@@ -130,21 +137,35 @@ function cacheKey(tokenId: string, selectedCurrency: string): string { return `$
 export function clearMarketIntelligenceCache(): void { cache.clear(); }
 
 export async function getMarketIntelligence(tokenId: string, options: MarketIntelligenceOptions = {}): Promise<MarketIntelligenceResult> {
-  contractId(tokenId);
+  const isMint = (() => { try { mintAddress(tokenId); return true; } catch { return false; } })();
+  if (!isMint) contractId(tokenId);
   const selectedCurrency = currency(options.currency ?? 'usd');
   const now = options.now ?? Date.now;
   const ttl = Math.max(0, options.cacheTtlMs ?? 30_000);
   const key = cacheKey(tokenId, selectedCurrency);
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > now()) return cached.result;
+  if (cached && cached.expiresAt > now()) {
+    return {
+      ...cached.result,
+      attribution: {
+        ...cached.result.attribution,
+        freshnessMs: Math.max(0, now() - Date.parse(cached.result.attribution.fetchedAt)),
+      },
+    };
+  }
   if (cached) cache.delete(key);
 
   const fetchedAtMs = now();
   const attribution: MarketAttribution = { provider: 'CoinGecko', url: 'https://www.coingecko.com/en/api', fetchedAt: new Date(fetchedAtMs).toISOString(), freshnessMs: 0 };
   const client = options.client ?? coingeckoClient();
+  let lookupId = tokenId;
+  if (isMint) {
+    const resolved = await genuineMintContract(tokenId, client);
+    if (typeof resolved.id === 'string' && resolved.id) lookupId = resolved.id;
+  }
   const [tokenResult, priceResult, poolsResult] = await Promise.allSettled([
-    fetchTokenInfo(tokenId, client),
-    fiatPrice([tokenId], selectedCurrency, client),
+    fetchTokenInfo(lookupId, client),
+    fiatPrice([lookupId], selectedCurrency, client),
     (() => { try { mintAddress(tokenId); return fetchPools(tokenId, { client }); } catch { return Promise.resolve([]); } })(),
   ]);
 
@@ -159,7 +180,7 @@ export async function getMarketIntelligence(tokenId: string, options: MarketInte
 
   const token = normalizeToken(tokenResult.value, tokenId);
   const prices = priceResult.value as Record<string, Record<string, unknown>>;
-  const priceRow = prices[tokenId] ?? prices[token.id];
+  const priceRow = prices[lookupId] ?? prices[tokenId] ?? prices[token.id];
   const price = numberOrUndefined(priceRow?.[selectedCurrency]);
   if (price === undefined) return failure(new ApiError('UPSTREAM_INVALID_DATA', 'CoinGecko returned no price for token', 502), attribution);
   const pools = poolsResult.status === 'fulfilled' ? normalizePools(poolsResult.value) : [];

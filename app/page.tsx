@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { buildSolanaPayTransferRequest } from '../lib/solana/pay';
 import { connectWallet, walletAddress, type WalletSelection, type WalletAccountLike } from '../lib/solana/wallet';
@@ -127,6 +127,17 @@ export default function Home() {
   const [imgFailed, setImgFailed] = useState(false);
   const [recent, setRecent] = useState<RecentEntry[]>([]);
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0].q);
+  const requestIdRef = useRef(0);
+  const mintRef = useRef('');
+  const [verifiedMint, setVerifiedMint] = useState<string | null>(null);
+
+  function invalidateInspection() {
+    requestIdRef.current += 1;
+    setChecking(false);
+    setResult(null);
+    setVerifiedMint(null);
+    setStatus('NotConfigured');
+  }
 
   useEffect(() => {
     try {
@@ -199,27 +210,32 @@ export default function Home() {
           ? 'state-unavailable'
           : '';
 
-  const parsedAmount = Number(amount.replace(/,/g, '').trim());
+  const normalizedAmount = amount.replace(/,/g, '').trim();
+  const amountError = normalizedAmount && !/^\d+(?:\.\d+)?$/.test(normalizedAmount)
+    ? 'Enter a non-negative decimal amount, or leave it blank.'
+    : null;
+  const parsedAmount = Number(normalizedAmount);
   const estimatedUsd =
     Number.isFinite(parsedAmount) && parsedAmount > 0 && typeof result?.market?.priceUsd === 'number'
       ? parsedAmount * result.market.priceUsd
       : null;
 
   const solanaPayUri = useMemo(() => {
-    if (mode !== 'receive' || !isValidMintFormat(mint)) return null;
-    const recipient = (wallet ? walletAddress(wallet) ?? wallet.account.address : null) ?? '11111111111111111111111111111111';
+    if (mode !== 'receive' || !isValidMintFormat(mint) || verifiedMint !== mint.trim() || amountError) return null;
+    const recipient = wallet ? walletAddress(wallet) ?? wallet.account.address : null;
+    if (!recipient) return null;
     try {
       return buildSolanaPayTransferRequest({
         recipient,
         splToken: mint.trim(),
-        amount: Number.isFinite(parsedAmount) && parsedAmount > 0 ? String(parsedAmount) : undefined,
-        label: 'Handshake Verified Request',
-        message: result?.symbol ? `Verified ${result.symbol} transfer` : 'Solana token transfer'
+        amount: normalizedAmount || undefined,
+        label: result?.status === 'Genuine' ? 'Handshake Verified Request' : 'Handshake Transfer Request',
+        message: result?.status === 'Genuine' && result.symbol ? `Verified ${result.symbol} transfer` : 'Solana token transfer'
       }).url;
     } catch {
       return null;
     }
-  }, [mode, mint, wallet, parsedAmount, result?.symbol]);
+  }, [mode, mint, wallet, verifiedMint, normalizedAmount, amountError, result?.status, result?.symbol]);
 
   const scoreValue = typeof result?.score === 'number' ? Math.max(0, Math.min(100, result.score)) : null;
   const ringRadius = 20;
@@ -279,20 +295,26 @@ export default function Home() {
       setInputError('Enter a valid canonical Solana mint address (32–44 Base58 characters).');
       return;
     }
+    mintRef.current = trimmed;
+    const requestId = ++requestIdRef.current;
     setInputError(null);
     setChecking(true);
     setImgFailed(false);
     setStatus('NotConfigured');
     setResult(null);
+    setVerifiedMint(null);
     try {
       const next = await handshakeService.verifyTokenAddress({ address: trimmed, network: 'solana' });
+      if (requestId !== requestIdRef.current || mintRef.current !== trimmed) return;
       setResult(next);
       setStatus(next.status);
+      setVerifiedMint(next.status === 'Genuine' ? trimmed : null);
       recordRecent(trimmed, next.symbol ?? next.tokenName ?? shorten(trimmed));
     } catch {
+      if (requestId !== requestIdRef.current || mintRef.current !== trimmed) return;
       setStatus('Unknown');
     } finally {
-      setChecking(false);
+      if (requestId === requestIdRef.current) setChecking(false);
     }
   }
 
@@ -330,11 +352,14 @@ export default function Home() {
   }
 
   function clear() {
+    requestIdRef.current += 1;
+    mintRef.current = '';
     setMint('');
     setAmount('');
     setInputError(null);
     setResult(null);
     setStatus('NotConfigured');
+    setVerifiedMint(null);
     setCopiedKey(null);
   }
 
@@ -501,12 +526,11 @@ export default function Home() {
                 id="mint"
                 value={mint}
                 onChange={(event) => {
-                  setMint(event.target.value);
+                  const value = event.target.value;
+                  mintRef.current = value;
+                  setMint(value);
                   setInputError(null);
-                  if (status !== 'NotConfigured') {
-                    setStatus('NotConfigured');
-                    setResult(null);
-                  }
+                  invalidateInspection();
                 }}
                 placeholder="Paste a canonical Solana mint address"
                 autoComplete="off"
@@ -521,8 +545,10 @@ export default function Home() {
                     try {
                       const clip = await navigator.clipboard.readText();
                       if (clip) {
+                        mintRef.current = clip.trim();
                         setMint(clip.trim());
                         setInputError(null);
+                        invalidateInspection();
                       }
                     } catch {
                       setInputError('Clipboard paste unavailable — paste with Ctrl+V / Cmd+V.');
@@ -577,6 +603,7 @@ export default function Home() {
                   onChange={(event) => setAmount(event.target.value)}
                   placeholder="0.00"
                 />
+                {amountError && <p role="alert" className="input-error">{amountError}</p>}
               </div>
               <div>
                 <label>Estimated value</label>
@@ -624,7 +651,13 @@ export default function Home() {
                     </button>
                   </div>
                 ) : (
-                  <p className="checklist">Enter a valid mint address above to generate a verified Solana Pay URI.</p>
+                  <p className="checklist">
+                    {!wallet
+                      ? 'Connect a Solana wallet to choose the receive recipient.'
+                      : verifiedMint !== mint.trim()
+                        ? 'Inspect this mint successfully before generating a request URI.'
+                        : amountError ?? 'Enter a valid mint address above to generate a Solana Pay URI.'}
+                  </p>
                 )}
               </div>
             )}

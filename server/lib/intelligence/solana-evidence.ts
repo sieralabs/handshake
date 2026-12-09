@@ -3,7 +3,7 @@ import { ApiError } from '../api/errors.js';
 import { mintAddress } from '../api/validation.js';
 
 interface RpcResponse<T> { result?: T; error?: { code?: number; message?: string } }
-interface Asset { content?: { metadata?: { name?: string; symbol?: string; description?: string } }; authorities?: Array<{ address?: string; scopes?: string[] }>; token_info?: { supply?: number | string; decimals?: number; mint_authority?: string; freeze_authority?: string } }
+interface Asset { content?: { metadata?: { name?: string; symbol?: string; description?: string } }; authorities?: Array<{ address?: string; scopes?: string[] }>; token_info?: { supply?: number | string; decimals?: number; mint_authority?: string | null; freeze_authority?: string | null } }
 interface LargestAccount { address?: string; amount?: string; decimals?: number }
 interface Signature { blockTime?: number | null; slot?: number }
 export type EvidenceStatus = 'available' | 'unavailable' | 'error';
@@ -13,7 +13,7 @@ export interface SolanaMintEvidence {
   observedAt: string;
   metadata: EvidenceField<{ name: string | null; symbol: string | null; description: string | null }>;
   supply: EvidenceField<{ raw: string; decimals: number | null; uiAmount: number | null }>;
-  authorities: EvidenceField<{ addresses: string[]; mintAuthority: string | null; freezeAuthority: string | null }>;
+  authorities: EvidenceField<{ addresses: string[]; mintAuthority: string | null | undefined; freezeAuthority: string | null | undefined }>;
   holderConcentration: EvidenceField<{ observedAccounts: number; topHolderShare: number | null; top10Share: number | null }>;
   activity: EvidenceField<{ firstObservedAt: string | null; oldestObservedSlot: number | null }>;
 }
@@ -21,7 +21,7 @@ export type SolanaEvidenceResult = { ok: true; data: SolanaMintEvidence } | { ok
 
 const available = <T>(value: T): EvidenceField<T> => ({ status: 'available', value });
 const unavailable = <T>(reason: string): EvidenceField<T> => ({ status: 'unavailable', value: null, reason });
-function rpc<T>(client: HttpClient, method: string, params: unknown[]): Promise<T> {
+function rpc<T>(client: HttpClient, method: string, params: unknown[] | Record<string, unknown>): Promise<T> {
   return client.post<RpcResponse<T>>('/', { jsonrpc: '2.0', id: `${method}-${Date.now()}`, method, params }).then((response) => {
     if (response.error) throw new ApiError('UPSTREAM_ERROR', response.error.message ?? `Helius ${method} failed`, 502);
     if (response.result === undefined || response.result === null) throw new ApiError('DATA_UNAVAILABLE', `Helius returned no result for ${method}`, 502);
@@ -36,7 +36,7 @@ export async function getSolanaMintEvidence(mint: string, options: { client?: Ht
   const now = options.now ?? (() => new Date());
   try {
     const [assetResult, largestResult, signaturesResult] = await Promise.allSettled([
-      rpc<Asset>(client, 'getAsset', [mint, { showFungible: true }]),
+      rpc<Asset>(client, 'getAsset', { id: mint, options: { showFungible: true } }),
       rpc<{ value: LargestAccount[] }>(client, 'getTokenLargestAccounts', [mint]),
       rpc<Signature[]>(client, 'getSignaturesForAddress', [mint, { limit: 100 }]),
     ]);
@@ -53,8 +53,8 @@ export async function getSolanaMintEvidence(mint: string, options: { client?: Ht
     const uiAmount = rawSupply === null || decimals === null ? null : Number(rawSupply) / (10 ** decimals);
     const metadata = asset?.content?.metadata;
     const authorities = asset?.authorities?.map((item) => item.address).filter((address): address is string => Boolean(address)) ?? [];
-    const mintAuthority = tokenInfo?.mint_authority ?? authorities[0] ?? null;
-    const freezeAuthority = tokenInfo?.freeze_authority ?? null;
+    const mintAuthority = tokenInfo?.mint_authority;
+    const freezeAuthority = tokenInfo?.freeze_authority;
     const amounts = largest?.map((account) => Number(account.amount)).filter(Number.isFinite) ?? [];
     const total = rawSupply === null ? null : Number(rawSupply);
     const shares = total && total > 0 ? amounts.map((amount) => amount / total) : [];

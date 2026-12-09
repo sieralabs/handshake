@@ -43,6 +43,24 @@ describe('risk engine', () => {
     ]));
   });
 
+  it('returns Caution for active authorities without an identity mismatch', () => {
+    const result = evaluateRisk({
+      market: { address: MINT, canonicalAddress: MINT, liquidityUsd: 50_000, topHolderPercent: 20, observedAt: NOW },
+      solana: { mintAddress: MINT, mintAuthority: OTHER, freezeAuthority: null, observedAt: NOW },
+      now: NOW,
+    });
+    expect(result.status).toBe('Caution');
+  });
+
+  it('keeps differently cased addresses distinct', () => {
+    const result = evaluateRisk({
+      market: { address: MINT.toLowerCase(), canonicalAddress: MINT, observedAt: NOW },
+      solana: { mintAddress: MINT, observedAt: NOW },
+      now: NOW,
+    });
+    expect(result.reasons.some((reason) => reason.code === 'NON_CANONICAL_ADDRESS')).toBe(true);
+  });
+
   it('does not fabricate a score when evidence is incomplete or timestamps are absent', () => {
     const result = evaluateRisk({ market: { address: MINT }, solana: { mintAddress: MINT } });
     expect(result.status).toBe('Unknown');

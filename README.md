@@ -20,13 +20,13 @@ A poisoned token can reuse a familiar name or logo while using a different mint 
 
 ### Why now
 
-Solana transfers are fast and irreversible enough that a mistaken copy-paste can become an immediate loss. Handshake turns the existing pause before confirmation into a small, reviewable signal card. The current code already provides strict address validation, exact-mint checks, allow-listed SPL token-program checks, and explicit handling for unknown or lookalike states. Provider-backed evidence is the next integration step.
+Solana transfers are fast and irreversible enough that a mistaken copy-paste can become an immediate loss. Handshake turns the existing pause before confirmation into a small, reviewable signal card. The current code provides strict address validation, exact-mint checks, authority-aware scoring, and explicit handling for unknown or lookalike states. The deployed flow renders provider-backed evidence through the Signal Card route.
 
 ## Current product surface
 
 Available on `work/handshake` today:
 
-- English and Bahasa Indonesia controls.
+- English-only Signal Card UI.
 - Send/receive workspace with address, amount, and currency fields.
 - Wallet Standard discovery and explicit user-requested wallet connection.
 - A signal-card state model: `NotConfigured`, `Genuine`, `Caution`, `LookalikeRisk`, and `Unknown`.
@@ -41,7 +41,7 @@ The browser `handshakeService` is intentionally a safe seam. It displays only pr
 
 The product path is designed around a free trust signal and paid distribution:
 
-- **Free Signal Card:** one-off address checks and a readable genuine/lookalike/unknown result for individual users. The current UI shape supports this experience; provider wiring is pending.
+- **Free Signal Card:** one-off address checks and a readable genuine/lookalike/unknown result for individual users. The current UI renders provider-backed evidence when the server credentials are configured.
 - **Pro community:** saved checks, shared moderation workflows, team history, and higher provider limits for token communities and support teams. This is planned, not implemented.
 - **API and widget:** a paid verification API and embeddable card for wallets, explorers, payment pages, and token launch surfaces. The current server adapters are foundations, not a public billing product.
 - **Enterprise:** volume limits, audit exports, support, policy controls, and private deployment options. This is planned, not implemented.
@@ -88,7 +88,7 @@ For a production-shaped local check, run the commands above before `npm run star
 | Variable | Required | Purpose |
 | --- | --- | --- |
 | `COINGECKO_API_PLAN` | Yes for CoinGecko adapter | `demo` or `pro`; selects the API-key header. |
-| `COINGECKO_API_KEY` | Depends on plan | Server-side CoinGecko credential. Blank is allowed for documented public/demo access. |
+| `COINGECKO_API_KEY` | Yes for the Signal Card demo | Server-side CoinGecko credential. The shared adapter permits documented public/demo access without a key, but Helius alone cannot produce a Genuine Signal Card. |
 | `COINGECKO_BASE_URL` | Yes for CoinGecko adapter | CoinGecko API base URL matching the selected plan. |
 | `HELIUS_API_KEY` | Yes for Helius adapter | Server-side Helius credential. |
 | `HELIUS_BASE_URL` | No | Helius base URL; defaults to the mainnet API base in code. |
@@ -110,16 +110,16 @@ Before submission, capture the actual build rather than a design mockup:
 
 - [ ] Hero view with the `handshake` mark, safety message, and no wallet address or secret visible.
 - [ ] English view showing the address field, amount/currency controls, and `NotConfigured` state when no provider is connected.
-- [ ] Bahasa Indonesia view showing the language toggle and translated safety copy.
+- [ ] English view showing the safety copy and read-only transfer boundary.
 - [ ] Wallet connection attempt with a test wallet or the explicit unavailable-wallet message; never show a real balance or personal address.
 - [ ] If the provider-backed signal slice is merged, capture one genuine and one lookalike result using fixtures or devnet data, with the mint address visible only when it is safe to share.
 - [ ] A short GIF under three minutes that follows the demo script below. Remove browser extensions, API keys, cookies, and unrelated tabs from the recording.
-- [ ] Add final image/GIF paths and source commit to the submission record. Do not claim live provider data if the integration is still pending.
+- [ ] Add final image/GIF paths and source commit to the submission record. Do not claim provider evidence that was not shown in the recording.
 
 ## Demo script (maximum three minutes)
 
 1. **0:00–0:20 — Problem.** Say that a familiar token name or logo is not proof of the mint address. Handshake adds a review checkpoint before a transfer.
-2. **0:20–0:50 — Product.** Show the English home view, switch to Bahasa Indonesia, and switch back. Point out the send/receive control and the safety note.
+2. **0:20–0:50 — Product.** Show the English home view. Point out the send/receive control and the safety note.
 3. **0:50–1:20 — Wallet boundary.** Click `Connect wallet`. Show either the connected Wallet Standard account in a sanitized environment or the clear unavailable-wallet state. Explain that the app requests connection only after the user clicks.
 4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. Show the live provider-backed genuine, authority caution, or known-lookalike state. Explain that the Send tab is a read-only verification boundary and does not sign or submit a transaction.
 5. **2:00–2:35 — Engineering proof.** Briefly show the server adapter boundary, exact-address/token-program checks, timeout/error mapping, and tests. Do not open `.env` or print credentials.
@@ -130,7 +130,7 @@ Before submission, capture the actual build rather than a design mockup:
 - [ ] Run `npm ci` from a clean checkout.
 - [ ] Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 - [ ] Start the app and verify the home view loads without provider credentials.
-- [ ] Verify English/Indonesian switching and send/receive tabs.
+- [ ] Verify the English UI and send/receive tabs.
 - [ ] Verify empty address does not start a check.
 - [ ] Verify a non-empty address reaches `Unknown` without creating a transaction when the provider is unavailable.
 - [ ] Verify wallet connection handles a compatible wallet, no wallet, and connection failure without exposing secrets.
@@ -141,7 +141,7 @@ Before submission, capture the actual build rather than a design mockup:
 
 ## Changelog since 1 December
 
-All listed work landed on 9 December. The first group is present on `work/handshake`; the second group exists on parallel feature branches and is **waiting for merge**.
+All listed work landed on 9 December. The integrated Signal Card slices are present on `work/handshake`.
 
 ### Present on `work/handshake`
 
@@ -152,17 +152,16 @@ All listed work landed on 9 December. The first group is present on `work/handsh
 - `c67c55f` — add fixture security coverage.
 - `a9abf2a` — add Solana wallet and payment integration.
 - `a92d3b0` — add typed market-data API adapters.
-- `f6d5d73`, `7679233` — build and integrate the bilingual transfer interface.
+- `f6d5d73`, `7679233` — build and integrate the English transfer interface.
 
-### Waiting for merge into `work/handshake`
+### Integrated Signal Card slices
 
 - `6896fac` (`feature/coingecko-intelligence`) — CoinGecko market-intelligence slice.
 - `791b1cd` (`feature/monster-signal-api`) — signal-card API slice.
-- `fbcea2d` (`feature/monster-ui`) — bilingual token signal-card UI slice.
+- `fbcea2d` (`feature/monster-ui`) — English token signal-card UI slice.
 - `49d067b` (`feature/monster-risk`) — pure handshake risk engine.
 - `fffea78` (`feature/monster-solana`) — Helius-backed Solana mint evidence.
 
-These pending hashes are integration notes, not evidence that the slices are active in the current page. This business branch does not merge them.
 
 ## Submission readiness
 

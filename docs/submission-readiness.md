@@ -1,6 +1,6 @@
 # Submission readiness
 
-This document is the business-scope gate for Handshake. It records what can be shown from `work/handshake`, what is waiting for merge, and what must be verified before a human submits the project. **The submission is not submitted.**
+This document is the business-scope gate for Handshake. It records what can be shown from `work/handshake` and what must be verified before a human submits the project. **The submission is not submitted.**
 
 ## Readiness decision
 
@@ -9,7 +9,7 @@ The repository is ready for a live provider-backed Signal Card demo. The browser
 ## Evidence inventory
 
 - Product message: the page says “Know what you’re signing” and explains lookalike-token risk.
-- User journey: language toggle, send/receive tabs, address entry, explicit check action, and wallet connection attempt.
+- User journey: English send/receive tabs, address entry, explicit check action, and wallet connection attempt.
 - Safety boundary: no lookup result is fabricated when the provider is absent; no transaction is created by the current page flow.
 - Server foundation: typed CoinGecko and Helius adapters validate inputs, apply timeouts, and normalize upstream errors.
 - Solana foundation: Wallet Standard connection, SPL transfer construction, Solana Pay payloads, action-link HTTPS checks, and confirmation helpers.
@@ -22,7 +22,7 @@ The following historical slice commits are retained as provenance; their functio
 
 - `6896fac` — CoinGecko market intelligence.
 - `791b1cd` — signal-card API.
-- `fbcea2d` — bilingual signal-card UI.
+- `fbcea2d` — English signal-card UI.
 - `49d067b` — pure risk engine.
 - `fffea78` — Helius mint evidence.
 

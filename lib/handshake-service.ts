@@ -47,8 +47,10 @@ export interface HandshakeService {
 /** Browser seam only: no credentials are read or sent from the client. */
 export const handshakeService: HandshakeService = {
   async verifyTokenAddress(request) {
-    const endpoint =
-      process.env.NEXT_PUBLIC_HANDSHAKE_API_URL ?? `/api/signal/${encodeURIComponent(request.address)}`;
+    const configuredEndpoint = process.env.NEXT_PUBLIC_HANDSHAKE_API_URL?.replace(/\/+$/, '');
+    const endpoint = configuredEndpoint
+      ? `${configuredEndpoint}/${encodeURIComponent(request.address)}`
+      : `/api/signal/${encodeURIComponent(request.address)}`;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     try {

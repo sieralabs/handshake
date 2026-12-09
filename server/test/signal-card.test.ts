@@ -61,4 +61,15 @@ describe('Signal Card', () => {
     expect(card.status).toBe('caution');
     expect(card.reasons.some((reason) => reason.includes('known lookalike'))).toBe(true);
   });
+
+  it('preserves a lookalike caution when both providers fail', async () => {
+    const card = await buildSignalCard(mint, providers({
+      coinGecko: async () => { throw new ProviderFailure('request_failed', 'CoinGecko unavailable.'); },
+      helius: async () => { throw new ProviderFailure('request_failed', 'Helius unavailable.'); },
+      lookalike: async () => ({ match: { identityKey: 'x', enteredMint: mint, canonicalMint: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb' } })
+    }));
+    expect(card.status).toBe('caution');
+    expect(card.score).toBeNull();
+    expect(card.checks.some((check) => check.code === 'KNOWN_LOOKALIKE')).toBe(true);
+  });
 });

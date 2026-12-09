@@ -1,6 +1,6 @@
 import { PublicKey } from '@solana/web3.js';
 
-export type RiskStatus = 'Genuine' | 'LookalikeRisk' | 'Unknown';
+export type RiskStatus = 'Genuine' | 'Caution' | 'LookalikeRisk' | 'Unknown';
 export type Freshness = 'fresh' | 'stale' | 'missing';
 
 export interface MarketEvidence {
@@ -93,6 +93,10 @@ function validSolanaAddress(value: string | undefined): boolean {
 }
 
 function sameIdentity(left?: string, right?: string): boolean {
+  return left !== undefined && right !== undefined && left === right;
+}
+
+function sameLabel(left?: string, right?: string): boolean {
   return left !== undefined && right !== undefined && left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase();
 }
 
@@ -124,7 +128,7 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
     availableSignals += 1;
   }
 
-  const addresses = [market?.address, solana?.mintAddress].filter((value): value is string => value !== undefined);
+  const addresses = [...new Set([market?.address, solana?.mintAddress].filter((value): value is string => value !== undefined))];
   for (const address of addresses) {
     if (!validSolanaAddress(address)) {
       addReason(reasons, 'INVALID_ADDRESS', 'Address evidence is not a valid canonical Solana address.', 'negative');
@@ -150,8 +154,8 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
 
   const suspiciousIdentity = market?.suspiciousIdentity === true ||
     (market?.address !== undefined && market?.canonicalAddress !== undefined && !sameIdentity(market.address, market.canonicalAddress)) ||
-    ((market?.expectedSymbol !== undefined && market.symbol !== undefined && sameIdentity(market.expectedSymbol, market.symbol)) &&
-      (market.expectedName !== undefined && market.name !== undefined && sameIdentity(market.expectedName, market.name)) &&
+    ((market?.expectedSymbol !== undefined && market.symbol !== undefined && sameLabel(market.expectedSymbol, market.symbol)) &&
+      (market.expectedName !== undefined && market.name !== undefined && sameLabel(market.expectedName, market.name)) &&
       market.address !== undefined && market.canonicalAddress !== undefined && !sameIdentity(market.address, market.canonicalAddress));
   if (suspiciousIdentity) {
     addReason(reasons, 'SUSPICIOUS_IDENTITY', 'Name or symbol resembles a known identity without matching its canonical address.', 'negative');
@@ -226,8 +230,15 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
   }
 
   const sufficientForScore = addressEvidence > 0 && availableSignals >= 2 && freshness !== 'missing';
-  const hasStrongNegative = negativeSignals >= 3 || suspiciousIdentity;
-  const status: RiskStatus = input.lookalike?.matched ? 'LookalikeRisk' : hasStrongNegative ? 'LookalikeRisk' : sufficientForScore && positiveSignals >= 2 && negativeSignals === 0 ? 'Genuine' : 'Unknown';
+  const hasIdentityRisk = input.lookalike?.matched || suspiciousIdentity || reasons.some((reason) => reason.code === 'INVALID_ADDRESS' || reason.code === 'NON_CANONICAL_ADDRESS');
+  const hasAuthorityRisk = reasons.some((reason) => reason.code === 'ACTIVE_MINT_AUTHORITY' || reason.code === 'ACTIVE_FREEZE_AUTHORITY');
+  const status: RiskStatus = hasIdentityRisk
+    ? 'LookalikeRisk'
+    : hasAuthorityRisk
+      ? 'Caution'
+      : sufficientForScore && positiveSignals >= 2 && negativeSignals === 0
+        ? 'Genuine'
+        : 'Unknown';
   const confidence = Math.min(1, Math.max(0, (addressEvidence + availableSignals) / 7));
   const score = sufficientForScore ? Math.max(0, Math.min(100, Math.round(100 - negativeSignals * 15 + positiveSignals * 8))) : undefined;
 

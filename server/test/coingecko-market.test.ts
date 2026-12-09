@@ -26,6 +26,7 @@ describe('CoinGecko market intelligence', () => {
   it('normalizes token and pool payloads without inventing absent values', () => {
     expect(normalizeToken({ data: { id: tokenId, name: 'Handshake', symbol: 'HNS', decimals: 9 } }, tokenId)).toEqual({ id: tokenId, name: 'Handshake', symbol: 'HNS', decimals: 9 });
     expect(normalizePools({ data: [{ address: 'pool-1', reserve_in_usd: '123.45', base_token_price_usd: '1.2' }] })).toEqual([{ address: 'pool-1', liquidityUsd: 123.45, baseTokenPriceUsd: 1.2 }]);
+    expect(normalizePools({ data: [{ address: 'pool-2', attributes: { address: 'pool-2', reserve_in_usd: '88.5', base_token_price_usd: '2.1' } }] })).toEqual([{ address: 'pool-2', liquidityUsd: 88.5, baseTokenPriceUsd: 2.1 }]);
     expect(normalizePools({ data: [{ address: 'pool-2', reserve_in_usd: 'not-a-number' }] })).toEqual([{ address: 'pool-2' }]);
   });
 
@@ -37,7 +38,7 @@ describe('CoinGecko market intelligence', () => {
     const first = await getMarketIntelligence(tokenId, { client, now: () => 1_000, cacheTtlMs: 60_000 });
     const second = await getMarketIntelligence(tokenId, { client, now: () => 1_001, cacheTtlMs: 60_000 });
     expect(first).toMatchObject({ status: 'ok', data: { price: 1.25, currency: 'usd', token: { symbol: 'HNS' } }, attribution: { provider: 'CoinGecko', freshnessMs: 0 } });
-    expect(second).toEqual(first);
+    expect(second).toMatchObject({ attribution: { fetchedAt: first.attribution.fetchedAt, freshnessMs: 1 } });
     expect(client.get).toHaveBeenCalledTimes(2);
   });
 
