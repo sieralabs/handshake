@@ -72,6 +72,18 @@ describe('risk engine', () => {
     expect(result.reasons.some((reason) => reason.code === 'SUSPICIOUS_IDENTITY')).toBe(false);
   });
 
+  it('requires an exact lookalike match and retains corroborating payment reasons', () => {
+    const result = evaluateRisk({ ...healthy, lookalike: { matched: true, canonicalMint: OTHER, identityKey: 'fixture' }, solana: { ...healthy.solana, firstObservedAt: NOW, paymentHistory: { inboundPayments: 1, distinctSenders: 1, totalLamports: 1, firstPaymentAt: NOW }, dustEvidence: { inboundDustPayments: 1, distinctDustSenders: 1, totalDustLamports: 1 } } });
+    expect(result.status).toBe('LookalikeRisk');
+    expect(result.reasons.map((reason) => reason.code)).toEqual(expect.arrayContaining(['KNOWN_LOOKALIKE', 'PAYMENT_HISTORY', 'DUST_FUNDING', 'EARLY_FUNDED']));
+  });
+
+  it('does not classify dust evidence alone as a lookalike', () => {
+    const result = evaluateRisk({ market: { address: MINT, canonicalAddress: MINT, observedAt: NOW }, solana: { mintAddress: MINT, observedAt: NOW, dustEvidence: { inboundDustPayments: 1, distinctDustSenders: 1, totalDustLamports: 1 } }, now: NOW });
+    expect(result.status).not.toBe('LookalikeRisk');
+    expect(result.reasons.some((reason) => reason.code === 'KNOWN_LOOKALIKE')).toBe(false);
+  });
+
   it('marks old evidence stale and keeps the score bounded', () => {
     const result = evaluateRisk({ ...healthy, now: NOW + 2_000, freshnessWindowMs: 1_000 });
     expect(result.freshness).toBe('stale');

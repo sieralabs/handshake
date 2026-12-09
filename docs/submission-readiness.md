@@ -4,7 +4,7 @@ This document is the business-scope gate for Handshake. It records what can be s
 
 ## Readiness decision
 
-The repository is ready for a documentation-backed demo of the current UI and safety boundaries. It is not ready to claim a live provider-backed Signal Card in the browser. The `handshakeService` still returns `NotConfigured`, so the reviewer script must show that state unless the provider-backed slice is merged and revalidated.
+The repository is ready for a live provider-backed Signal Card demo. The browser renders CoinGecko and Helius evidence, authority-aware scoring, top-10 holder concentration, and an exact public lookalike fixture. The Send workspace remains explicitly read-only and does not sign or submit transactions.
 
 ## Evidence inventory
 
@@ -18,7 +18,7 @@ The repository is ready for a documentation-backed demo of the current UI and sa
 
 ## Integration notes
 
-The following commits are visible in parallel branches but are not merged into `work/handshake` at the time of this branch:
+The following historical slice commits are retained as provenance; their functionality is integrated into the current work branch:
 
 - `6896fac` — CoinGecko market intelligence.
 - `791b1cd` — signal-card API.
@@ -26,15 +26,15 @@ The following commits are visible in parallel branches but are not merged into `
 - `49d067b` — pure risk engine.
 - `fffea78` — Helius mint evidence.
 
-Do not submit screenshots as if these slices are active in the current page. After merge, rerun lint, typecheck, tests, build, and the full browser checklist. This business branch does not merge or deploy any slice.
+Do not claim a real SPL send transaction in screenshots or the pitch. After any backend change, rerun lint, typecheck, tests, build, and the full browser checklist.
 
 ## Final reviewer gate
 
 - [ ] Confirm the target commit and branch.
-- [ ] Confirm `app/page.tsx` was not changed by this documentation work.
+- [ ] Confirm `app/page.tsx` matches the checked-out production UI.
 - [ ] Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
 - [ ] Run the three-minute demo with sanitized wallet/test data.
-- [ ] Capture the current `NotConfigured` state, or re-capture genuine/lookalike states only after the provider-backed merge.
+- [ ] Capture genuine, active-authority caution, and known-lookalike states from the provider-backed build.
 - [ ] Verify README answers for CoinGecko and Solana match the checked-out code.
 - [ ] Check screenshots and GIF for keys, addresses, cookies, extensions, and unrelated tabs.
 - [ ] Record the final commit hash and asset paths.

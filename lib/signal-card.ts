@@ -1,4 +1,5 @@
 import { PublicKey } from '@solana/web3.js';
+import { matchKnownLookalike, type KnownLookalikeMatch } from '../server/lib/intelligence/lookalike-registry';
 
 export type SignalStatus = 'verified' | 'caution' | 'unknown' | 'error';
 
@@ -42,6 +43,7 @@ export interface SignalCard {
 export interface SignalProviders {
   coinGecko: () => Promise<ProviderPayload>;
   helius: () => Promise<ProviderPayload>;
+  lookalike?: () => Promise<{ match?: KnownLookalikeMatch }>;
 }
 
 export interface ProviderPayload {
@@ -199,6 +201,7 @@ export async function buildSignalCard(
   checkedAt = new Date()
 ): Promise<SignalCard> {
   const [coinGecko, helius] = await Promise.allSettled([providers.coinGecko(), providers.helius()]);
+  const lookalike = providers.lookalike ? await providers.lookalike() : undefined;
   const errors: ProviderError[] = [];
   const payloads: Array<{ source: 'coingecko' | 'helius'; value?: ProviderPayload }> = [];
 
@@ -213,7 +216,17 @@ export async function buildSignalCard(
   for (const payload of payloads) {
     if (payload.value?.token) token.push({ source: payload.source, kind: 'token', data: payload.value.token });
     if (payload.value?.market) market.push({ source: payload.source, kind: 'market', data: payload.value.market });
-    if (payload.value?.onchain) onchain.push({ source: payload.source, kind: 'onchain', data: payload.value.onchain });
+    if (payload.value?.onchain) {
+      const data = payload.value.onchain;
+      const authorities = data.authorities && typeof data.authorities === 'object' ? data.authorities as Record<string, unknown> : undefined;
+      onchain.push({
+        source: payload.source,
+        kind: 'onchain',
+        data: authorities
+          ? { ...data, mintAuthority: data.mintAuthority ?? authorities.mintAuthority, freezeAuthority: data.freezeAuthority ?? authorities.freezeAuthority }
+          : data
+      });
+    }
   }
 
   const evidenceCount = token.length + market.length + onchain.length;
@@ -222,16 +235,23 @@ export async function buildSignalCard(
   const hasOnchain = onchain.length > 0;
   const checks = buildStructuredChecks(token, market, onchain, errors);
 
-  let score = evidenceCount === 0 ? null : Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0));
+  const activeMintAuthority = onchain.some((entry) => typeof entry.data.mintAuthority === 'string' && entry.data.mintAuthority.length > 0);
+  const activeFreezeAuthority = onchain.some((entry) => typeof entry.data.freezeAuthority === 'string' && entry.data.freezeAuthority.length > 0);
+  let score = evidenceCount === 0 ? null : Math.max(0, Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0) - (activeMintAuthority ? 30 : 0) - (activeFreezeAuthority ? 30 : 0)));
   if (score !== null && checks.some((c) => c.code === 'SYMBOL_MISMATCH')) {
     score = Math.max(0, score - 25);
+  }
+  if (lookalike?.match) {
+    checks.push({ code: 'KNOWN_LOOKALIKE', label: 'Known lookalike mint', detail: `This mint is listed as an impersonation of ${lookalike.match.canonicalMint}.`, severity: 'negative', source: 'handshake' });
   }
   const status: SignalStatus =
     errors.length === 2
       ? 'error'
       : evidenceCount === 0
         ? 'unknown'
-        : score !== null && score >= 80
+        : lookalike?.match || activeMintAuthority || activeFreezeAuthority
+          ? 'caution'
+          : score !== null && score >= 80
           ? 'verified'
           : 'caution';
 
@@ -241,7 +261,10 @@ export async function buildSignalCard(
       ? ['No provider evidence was returned.']
       : [
           hasOnchain ? 'On-chain metadata was returned by Helius.' : 'No on-chain evidence was returned.',
-          hasMarket ? 'Market data was returned by CoinGecko.' : 'No market evidence was returned.'
+          hasMarket ? 'Market data was returned by CoinGecko.' : 'No market evidence was returned.',
+          ...(activeMintAuthority ? ['Mint authority is active.'] : []),
+          ...(activeFreezeAuthority ? ['Freeze authority is active.'] : []),
+          ...(lookalike?.match ? [`This mint is a known lookalike for ${lookalike.match.canonicalMint}.`] : [])
         ];
 
   return {
@@ -274,6 +297,9 @@ async function fetchJson(url: string, init?: RequestInit): Promise<Record<string
 
 export function createDefaultSignalProviders(mint: string): SignalProviders {
   return {
+    async lookalike() {
+      return { match: matchKnownLookalike(mint) ?? undefined };
+    },
     async coinGecko() {
       const apiKey = process.env.COINGECKO_API_KEY;
       if (!apiKey) throw new ProviderFailure('not_configured', 'CoinGecko is not configured.');

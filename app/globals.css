@@ -695,6 +695,10 @@ input::placeholder {
   border-color: #ebc3ab;
 }
 
+.result-card.result-caution {
+  border-color: #ebc3ab;
+}
+
 .signal-top-row {
   display: flex;
   align-items: center;
@@ -811,6 +815,11 @@ input::placeholder {
   border-color: #f0cab3;
 }
 
+.result-caution .signal-verdict-banner {
+  background: var(--amber-bg);
+  border-color: #f0cab3;
+}
+
 .result-unknown .signal-verdict-banner {
   background: #f2f4f3;
 }
@@ -834,6 +843,11 @@ input::placeholder {
 }
 
 .result-risk .verdict-icon {
+  color: var(--amber);
+  border-color: #eab392;
+}
+
+.result-caution .verdict-icon {
   color: var(--amber);
   border-color: #eab392;
 }

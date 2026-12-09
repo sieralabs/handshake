@@ -1,6 +1,6 @@
 import type { SignalCheck } from './signal-card';
 
-export type VerificationStatus = 'NotConfigured' | 'Genuine' | 'LookalikeRisk' | 'Unknown';
+export type VerificationStatus = 'NotConfigured' | 'Genuine' | 'Caution' | 'LookalikeRisk' | 'Unknown';
 
 export interface TokenVerificationRequest {
   address: string;
@@ -95,7 +95,9 @@ export const handshakeService: HandshakeService = {
         data.status === 'verified'
           ? 'Genuine'
           : data.status === 'caution'
-            ? 'LookalikeRisk'
+            ? data.checks?.some((check) => check.code === 'KNOWN_LOOKALIKE') || data.reasons?.some((reason) => reason.includes('known lookalike'))
+              ? 'LookalikeRisk'
+              : 'Caution'
             : data.status === 'unknown' || data.status === 'error'
               ? 'Unknown'
               : null;

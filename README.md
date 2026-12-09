@@ -2,7 +2,7 @@
 
 Handshake is a Solana transfer safety layer. It gives a sender a short, readable signal before they act: connect a compatible wallet, inspect an address, and pause when a token or mint does not match the identity they expected.
 
-The current branch contains the bilingual signal-card UI, Wallet Standard connection boundary, server-side CoinGecko and Helius adapters, Solana transfer/confirmation helpers, input validation, and security tests. The browser signal service still returns an explicit `NotConfigured` result until a verification provider is wired to the UI. No transaction is created by the current signal-card flow.
+The current branch contains the production Signal Card UI, Wallet Standard connection boundary, server-side CoinGecko and Helius adapters, exact lookalike registry checks, authority-aware scoring, holder concentration evidence, input validation, and security tests. The current flow is deliberately read-only: it verifies a mint and prepares a Solana Pay receive URI, but it does not build, sign, submit, or confirm an SPL send transaction.
 
 > **Submission status:** not submitted. This branch is documentation and submission-readiness work only. Do not describe the project as submitted until a human has completed and confirmed the submission.
 
@@ -29,13 +29,13 @@ Available on `work/handshake` today:
 - English and Bahasa Indonesia controls.
 - Send/receive workspace with address, amount, and currency fields.
 - Wallet Standard discovery and explicit user-requested wallet connection.
-- A signal-card state model: `NotConfigured`, `Genuine`, `LookalikeRisk`, and `Unknown`.
+- A signal-card state model: `NotConfigured`, `Genuine`, `Caution`, `LookalikeRisk`, and `Unknown`.
 - A server-side CoinGecko adapter for balances, transfers, token metadata, pools, fiat prices, and historical market charts.
 - A server-side Helius adapter for enhanced native SOL transaction history.
 - Solana SPL transfer construction, Solana Pay payload construction, HTTPS-only action links, and signature confirmation helpers.
 - Security helpers for canonical addresses, exact mint matching, token-program checks, revoked mint authority, stable API errors, and recursive secret redaction.
 
-The browser `handshakeService` is intentionally a safe seam. It returns `NotConfigured` rather than fabricating a blockchain result. The page does not yet display live CoinGecko or Helius data, balances, or a completed send transaction.
+The browser `handshakeService` is intentionally a safe seam. It displays only provider-backed evidence, keeps active mint/freeze authority risk separate from identity mismatch, and never calls a wallet signing method. A real send flow is intentionally out of scope until recipient validation, exact amount conversion, transaction preview, wallet signing, blockhash confirmation, and failure-state tests are complete.
 
 ## Business model
 
@@ -52,11 +52,11 @@ No pricing, customer count, revenue, or production SLA is claimed by this reposi
 
 ### How did you use CoinGecko?
 
-We use CoinGecko through server-side, typed adapters for Solana wallet transfers and balances, token metadata, pools, fiat prices, and historical market charts. Requests validate addresses and limits before network access, apply the configured demo or pro API-key header, enforce a timeout, and map upstream failures to stable errors. The current browser page does not call these adapters yet; the UI connection is waiting for the provider-backed signal slice to merge.
+We use CoinGecko through a server-side adapter for token identity, USD price, 24-hour change, market cap, volume, pools, and seven-day market history. Requests validate the mint before network access, apply the configured demo or pro API-key header, enforce a timeout, and map upstream failures to stable errors. The browser renders the resulting evidence through the Signal Card endpoint with explicit CoinGecko attribution.
 
 ### How did you use Solana?
 
-We use Solana for Wallet Standard discovery and explicit wallet connection, canonical public-key validation, SPL transfer transaction construction, Solana Pay request payloads, HTTPS-only action links, and signature confirmation. The risk engine checks exact mint identity, trusted SPL token programs, executable state, and revoked mint authority before it can label a token genuine. The current signal-card page does not submit a transaction, and private keys never enter the application.
+We use Solana for Wallet Standard discovery and explicit wallet connection, canonical public-key validation, Helius asset and authority evidence, ranked top-10 holder concentration, exact lookalike matching, Solana Pay request payloads, and read-only signal scoring. Active mint/freeze authorities reduce the safety score and force `Caution`; a known registry match produces `LookalikeRisk`. The current page does not submit or sign a transaction, and private keys never enter the application.
 
 ## Local setup
 
@@ -121,7 +121,7 @@ Before submission, capture the actual build rather than a design mockup:
 1. **0:00–0:20 — Problem.** Say that a familiar token name or logo is not proof of the mint address. Handshake adds a review checkpoint before a transfer.
 2. **0:20–0:50 — Product.** Show the English home view, switch to Bahasa Indonesia, and switch back. Point out the send/receive control and the safety note.
 3. **0:50–1:20 — Wallet boundary.** Click `Connect wallet`. Show either the connected Wallet Standard account in a sanitized environment or the clear unavailable-wallet state. Explain that the app requests connection only after the user clicks.
-4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. On the current branch, show the explicit `NotConfigured` state and explain that the UI refuses to invent a blockchain result. If the provider-backed slice has merged, show the fixture-backed genuine and lookalike states instead.
+4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. Show the live provider-backed genuine, authority caution, or known-lookalike state. Explain that the Send tab is a read-only verification boundary and does not sign or submit a transaction.
 5. **2:00–2:35 — Engineering proof.** Briefly show the server adapter boundary, exact-address/token-program checks, timeout/error mapping, and tests. Do not open `.env` or print credentials.
 6. **2:35–3:00 — Close.** State the free Signal Card path and the planned Pro community, API/widget, and enterprise paths. Say that the shown build is a readiness candidate and that submission has not been sent.
 
@@ -132,12 +132,12 @@ Before submission, capture the actual build rather than a design mockup:
 - [ ] Start the app and verify the home view loads without provider credentials.
 - [ ] Verify English/Indonesian switching and send/receive tabs.
 - [ ] Verify empty address does not start a check.
-- [ ] Verify a non-empty address reaches `NotConfigured` without creating a transaction when the provider is absent.
+- [ ] Verify a non-empty address reaches `Unknown` without creating a transaction when the provider is unavailable.
 - [ ] Verify wallet connection handles a compatible wallet, no wallet, and connection failure without exposing secrets.
 - [ ] Verify server adapters reject malformed addresses and map rate limits/timeouts to stable errors with mocked fetches.
 - [ ] Verify genuine and poisoned-lookalike fixtures, including exact mint, trusted program, and revoked authority requirements.
 - [ ] Verify deployment `.env` permissions and plan/base-URL pairing using the runbook; never print the file.
-- [ ] Re-run the checklist after the pending provider-backed UI slice is merged.
+- [ ] Verify one exact lookalike registry fixture, one active-authority caution fixture, and one unavailable-provider state in the production-shaped build.
 
 ## Changelog since 1 December
 

@@ -27,6 +27,9 @@ export interface SolanaEvidence {
   holderCount?: number;
   topHolderPercent?: number;
   observedAt?: number | Date;
+  firstObservedAt?: number | Date;
+  paymentHistory?: { inboundPayments: number; distinctSenders: number; totalLamports: number; firstPaymentAt?: number | Date | null };
+  dustEvidence?: { inboundDustPayments: number; distinctDustSenders: number; totalDustLamports: number; firstDustAt?: number | Date | null };
   complete?: boolean;
 }
 
@@ -37,6 +40,7 @@ export interface RiskEngineInput {
   freshnessWindowMs?: number;
   thinLiquidityUsd?: number;
   concentratedHolderPercent?: number;
+  lookalike?: { matched: boolean; canonicalMint: string; identityKey: string };
 }
 
 export interface RiskReason {
@@ -50,6 +54,10 @@ export interface RiskReason {
     | 'SUSPICIOUS_IDENTITY'
     | 'STALE_DATA'
     | 'MISSING_DATA'
+    | 'KNOWN_LOOKALIKE'
+    | 'DUST_FUNDING'
+    | 'EARLY_FUNDED'
+    | 'PAYMENT_HISTORY'
     | 'SUPPORTING_EVIDENCE';
   message: string;
   severity: 'positive' | 'warning' | 'negative' | 'neutral';
@@ -109,6 +117,12 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
   let positiveSignals = 0;
   let availableSignals = 0;
   let addressEvidence = 0;
+
+  if (input.lookalike?.matched) {
+    addReason(reasons, 'KNOWN_LOOKALIKE', `This mint is a known lookalike for ${input.lookalike.canonicalMint}.`, 'negative');
+    negativeSignals += 3;
+    availableSignals += 1;
+  }
 
   const addresses = [market?.address, solana?.mintAddress].filter((value): value is string => value !== undefined);
   for (const address of addresses) {
@@ -189,6 +203,18 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
     }
   }
 
+  if (solana?.paymentHistory && Number.isFinite(solana.paymentHistory.inboundPayments) && solana.paymentHistory.inboundPayments > 0) {
+    addReason(reasons, 'PAYMENT_HISTORY', 'Observed inbound payment history supports this finding.', 'warning');
+  }
+  if (solana?.dustEvidence && Number.isFinite(solana.dustEvidence.inboundDustPayments) && solana.dustEvidence.inboundDustPayments > 0) {
+    addReason(reasons, 'DUST_FUNDING', 'Observed inbound dust funding supports this finding.', 'warning');
+  }
+  if (input.lookalike?.matched && solana?.paymentHistory?.firstPaymentAt && solana?.firstObservedAt) {
+    const paymentAt = timestamp(solana.paymentHistory.firstPaymentAt);
+    const observedAt = timestamp(solana.firstObservedAt);
+    if (paymentAt !== undefined && observedAt !== undefined && paymentAt <= observedAt) addReason(reasons, 'EARLY_FUNDED', 'Inbound funding was observed early in the available history.', 'warning');
+  }
+
   const observations = [timestamp(market?.observedAt), timestamp(solana?.observedAt)].filter((value): value is number => value !== undefined);
   const age = observations.length > 0 ? Math.max(0, now - Math.min(...observations)) : undefined;
   const freshness: Freshness = age === undefined ? 'missing' : age > freshnessWindowMs ? 'stale' : 'fresh';
@@ -201,7 +227,7 @@ export function evaluateRisk(input: RiskEngineInput): RiskEngineOutput {
 
   const sufficientForScore = addressEvidence > 0 && availableSignals >= 2 && freshness !== 'missing';
   const hasStrongNegative = negativeSignals >= 3 || suspiciousIdentity;
-  const status: RiskStatus = hasStrongNegative ? 'LookalikeRisk' : sufficientForScore && positiveSignals >= 2 && negativeSignals === 0 ? 'Genuine' : 'Unknown';
+  const status: RiskStatus = input.lookalike?.matched ? 'LookalikeRisk' : hasStrongNegative ? 'LookalikeRisk' : sufficientForScore && positiveSignals >= 2 && negativeSignals === 0 ? 'Genuine' : 'Unknown';
   const confidence = Math.min(1, Math.max(0, (addressEvidence + availableSignals) / 7));
   const score = sufficientForScore ? Math.max(0, Math.min(100, Math.round(100 - negativeSignals * 15 + positiveSignals * 8))) : undefined;
 

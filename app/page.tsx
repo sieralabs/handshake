@@ -164,6 +164,10 @@ export default function Home() {
           label: 'Genuine signal',
           text: 'Token identity, CoinGecko market context, and Helius on-chain evidence align cleanly.'
         },
+        Caution: {
+          label: 'Caution · active risk',
+          text: 'The mint identity may be valid, but the returned evidence includes active authority or other risk flags.'
+        },
         LookalikeRisk: {
           label: 'Lookalike / caution',
           text: 'Evidence is incomplete or mismatched. Inspect every authority and market warning before signing.'
@@ -336,9 +340,11 @@ export default function Home() {
 
   const state = checking
     ? 'loading'
-    : status === 'Genuine'
-      ? 'genuine'
-      : status === 'LookalikeRisk'
+      : status === 'Genuine'
+        ? 'genuine'
+        : status === 'Caution'
+          ? 'caution'
+        : status === 'LookalikeRisk'
         ? 'risk'
         : status === 'Unknown'
           ? 'unknown'
