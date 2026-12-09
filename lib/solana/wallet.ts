@@ -40,7 +40,7 @@ export async function discoverWallets(): Promise<readonly StandardWalletLike[]> 
   try {
     const standardApp = await import("@wallet-standard/app");
     const wallets = standardApp.getWallets().get();
-    return wallets as readonly StandardWalletLike[];
+    return wallets as unknown as readonly StandardWalletLike[];
   } catch {
     // The app can run without the optional Wallet Standard package or without wallets.
     return [];
