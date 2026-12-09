@@ -1,0 +1,4 @@
+import { mintAddress } from './validation.js';
+export interface MintMetadata { address: string; symbol?: string; name?: string; decimals?: number; authorities?: {mint?: string|null; freeze?: string|null}; }
+export function isGenuineToken(mint: MintMetadata, expectedAddress: string): boolean { try { mintAddress(expectedAddress); } catch { return false; } return mint.address === expectedAddress && mint.decimals !== undefined && mint.decimals >= 0 && mint.decimals <= 18 && mint.authorities?.mint === null && mint.authorities?.freeze === null; }
+export function isPoisonedLookalike(mint: MintMetadata, expectedSymbol?: string, expectedName?: string): boolean { const sameSymbol = expectedSymbol && mint.symbol?.toLowerCase() === expectedSymbol.toLowerCase(); const sameName = expectedName && mint.name?.toLowerCase() === expectedName.toLowerCase(); return Boolean((sameSymbol || sameName) && !isGenuineToken(mint, mint.address)); }

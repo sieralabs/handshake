@@ -1,0 +1,3 @@
+import { describe, expect, it, vi } from 'vitest';
+import { balances } from '../lib/api/coingecko.js';
+describe('upstream adapter safety', () => { it('rejects malformed addresses before network access', () => { expect(() => balances('bad')).toThrow('not a valid Solana address'); }); it('maps rate limits', async () => { const fetchImpl = vi.fn(async () => new Response('', {status:429, headers:{'retry-after':'3'}})); const client = (await import('../lib/api/client.js')).coingeckoClient({fetchImpl}); await expect(client.get('/x')).rejects.toMatchObject({code:'UPSTREAM_RATE_LIMITED', retryAfterMs:3000}); }); });
