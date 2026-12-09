@@ -25,4 +25,4 @@ export function coingeckoClient(options: Partial<ClientOptions> = {}) {
   try { new URL(baseUrl); } catch { throw new Error('COINGECKO_BASE_URL must be a valid URL'); }
   return createClient({ baseUrl, apiKey: options.apiKey ?? process.env.COINGECKO_API_KEY, upstream: 'coingecko', ...options });
 }
-export function heliusClient(options: Partial<ClientOptions> = {}) { const key = assertServerSecret('HELIUS_API_KEY', process.env.HELIUS_API_KEY); return createClient({ baseUrl: process.env.HELIUS_BASE_URL ?? 'https://api-mainnet.helius-rpc.com', apiKey: key, upstream: 'helius', ...options }); }
+export function heliusClient(options: Partial<ClientOptions> = {}) { const key = assertServerSecret('HELIUS_API_KEY', options.apiKey ?? process.env.HELIUS_API_KEY); return createClient({ baseUrl: process.env.HELIUS_BASE_URL ?? 'https://api-mainnet.helius-rpc.com', apiKey: key, upstream: 'helius', ...options }); }

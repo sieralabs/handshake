@@ -30,6 +30,11 @@ export interface WalletSelection {
   account: WalletAccountLike;
 }
 
+function isSolanaCompatible(wallet: StandardWalletLike): boolean {
+  const chains = [...(wallet.chains ?? []), ...(wallet.accounts ?? []).flatMap((account) => account.chains ?? [])];
+  return chains.some((chain) => chain === 'solana' || chain.startsWith('solana:'));
+}
+
 export function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof navigator !== "undefined";
 }
@@ -48,7 +53,7 @@ export async function discoverWallets(): Promise<readonly StandardWalletLike[]> 
 }
 
 export async function findWallet(name?: string): Promise<StandardWalletLike | undefined> {
-  const wallets = await discoverWallets();
+  const wallets = (await discoverWallets()).filter(isSolanaCompatible);
   return name ? wallets.find((wallet) => wallet.name === name) : wallets[0];
 }
 
@@ -65,7 +70,7 @@ export async function connectWallet(name?: string): Promise<WalletSelection | nu
   const connect = wallet?.features?.["standard:connect"] as ConnectFeature | undefined;
   if (!wallet || !connect?.connect) return null;
   const result = await connect.connect();
-  const account = result.accounts[0];
+  const account = result.accounts.find((candidate) => (candidate.chains ?? []).some((chain) => chain === 'solana' || chain.startsWith('solana:')));
   return account ? { wallet, account } : null;
 }
 

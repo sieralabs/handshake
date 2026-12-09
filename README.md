@@ -1,6 +1,6 @@
 # Handshake
 
-Handshake is a web application that brings market data from CoinGecko together with Solana-based wallet and network features. The repository is currently being assembled from an initial scaffold. Application packages and runtime commands will land in the feature branches that follow.
+Handshake is a web application that brings market data from CoinGecko together with Solana-based wallet and network features.
 
 ## Requirements
 
@@ -23,19 +23,17 @@ npm run dev
 
 The application reads runtime configuration from `.env`. Do not commit `.env` or API keys. The CI workflow runs `npm ci`, `npm run lint`, `npm run typecheck`, and `npm run build` on pull requests and branch pushes.
 
-The initial scaffold does not yet include `package.json`, `package-lock.json`, or `.env.example`. Those files should be added with the first application milestone. Until then, the commands above describe the project contract rather than a runnable local install.
-
 ## CoinGecko usage
 
 Use CoinGecko for market and token metadata. Keep requests behind the application server or a server-side data layer when the selected plan requires an API key. Do not expose a paid key in browser-delivered code.
 
-Set `COINGECKO_BASE_URL` to the API base URL for the selected plan. Set `COINGECKO_API_KEY` on the server when authentication is required. The public demo API can use its documented base URL and rate limits without a key. Cache responses and handle rate-limit responses so a temporary provider failure does not break the page.
+Set `COINGECKO_API_PLAN` to `demo` or `pro`, then set `COINGECKO_BASE_URL` to the matching API base URL. Set `COINGECKO_API_KEY` on the server when authentication is required. The public demo API can use its documented base URL and rate limits without a key. Cache responses and handle rate-limit responses so a temporary provider failure does not break the page.
 
 ## Solana usage
 
-Use `SOLANA_RPC_URL` for the cluster endpoint used by the application. Set `SOLANA_NETWORK` to the matching cluster, such as `mainnet-beta`, `devnet`, or `testnet`. If the application reads a specific on-chain program, set `SOLANA_PROGRAM_ID` to that program's public key.
+The current client does not read `SOLANA_RPC_URL`, `SOLANA_NETWORK`, or `SOLANA_PROGRAM_ID`; these variables do not configure the wallet or transfer helper. The transfer helper uses a caller-supplied Solana `Connection`. Wallet signing must remain user-controlled.
 
-Wallet signing must remain user-controlled. The application may request a connection or signature through a compatible wallet adapter, but it must not collect or store private keys. Use `devnet` while developing and verify the network before displaying balances or sending transactions.
+The application may request a connection or signature through a compatible wallet adapter, but it must not collect or store private keys. Use `devnet` while developing and verify the network before displaying balances or sending transactions.
 
 ## Environment variables
 

@@ -16,19 +16,19 @@ export interface SolanaPayTransferRequest {
   qrPayload: string;
 }
 
-const asText = (value: PublicKey | string): string => value instanceof PublicKey ? value.toBase58() : value;
+const asText = (value: PublicKey | string): string => new PublicKey(value).toBase58();
 
 function serializeAmount(value: bigint | number | string): string {
-  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "bigint") { if (value < 0n) throw new RangeError("Solana Pay amount must not be negative"); return value.toString(); }
   if (typeof value === "number") {
-    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
+    if (!Number.isFinite(value) || value < 0 || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
       throw new RangeError("Solana Pay amount must be finite and safe");
     }
     const text = String(value);
     if (/e/i.test(text)) throw new RangeError("Solana Pay amount must not use scientific notation");
     return text;
   }
-  if (!/^\d+(?:\.\d+)?$/.test(value)) throw new RangeError("Solana Pay amount must be a decimal number");
+  if (!/^\d+(?:\.\d+)?$/.test(value)) throw new RangeError("Solana Pay amount must be a non-negative decimal number");
   return value;
 }
 
