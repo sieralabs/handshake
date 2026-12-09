@@ -129,13 +129,17 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
     async coinGecko() {
       const apiKey = process.env.COINGECKO_API_KEY;
       if (!apiKey) throw new ProviderFailure('not_configured', 'CoinGecko is not configured.');
-      const body = await fetchJson(`https://api.coingecko.com/api/v3/coins/solana/contract/${mint}`, { headers: { 'x-cg-demo-api-key': apiKey } });
+      const baseUrl = (process.env.COINGECKO_BASE_URL ?? 'https://api.coingecko.com/api/v3').replace(/\/+$/, '');
+      const plan = process.env.COINGECKO_API_PLAN ?? 'demo';
+      const header = plan === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
+      const body = await fetchJson(`${baseUrl}/coins/solana/contract/${mint}`, { headers: { [header]: apiKey } });
       return { token: { name: body.name, symbol: body.symbol, image: body.image }, market: { market_data: body.market_data, last_updated: body.last_updated } };
     },
     async helius() {
       const apiKey = process.env.HELIUS_API_KEY;
       if (!apiKey) throw new ProviderFailure('not_configured', 'Helius is not configured.');
-      const body = await fetchJson(`https://mainnet.helius-rpc.com/?api-key=${encodeURIComponent(apiKey)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'signal-card', method: 'getAsset', params: { id: mint } }) });
+      const baseUrl = (process.env.HELIUS_BASE_URL ?? 'https://api-mainnet.helius-rpc.com').replace(/\/+$/, '');
+      const body = await fetchJson(`${baseUrl}/?api-key=${encodeURIComponent(apiKey)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'signal-card', method: 'getAsset', params: { id: mint } }) });
       const result = body.result;
       if (!result || typeof result !== 'object') throw new ProviderFailure('invalid_response', 'Helius returned no asset metadata.');
       return { token: { ...(result as Record<string, unknown>).content as Record<string, unknown> }, onchain: { interface: (result as Record<string, unknown>).interface, ownership: (result as Record<string, unknown>).ownership, authorities: (result as Record<string, unknown>).authorities } };
