@@ -1,0 +1,10 @@
+import { ApiError, upstreamError, type Upstream } from './errors.js';
+import { assertServerSecret } from './validation.js';
+export interface HttpClient { get<T>(path: string, query?: Record<string, string | number | undefined>): Promise<T>; }
+export interface ClientOptions { baseUrl: string; apiKey: string | undefined; upstream: Upstream; timeoutMs?: number; fetchImpl?: typeof fetch; }
+export function createClient(options: ClientOptions): HttpClient {
+  const fetchImpl = options.fetchImpl ?? fetch; const timeoutMs = options.timeoutMs ?? Number(process.env.API_TIMEOUT_MS ?? 8000);
+  return { async get<T>(path: string, query: Record<string, string | number | undefined> = {}) { const url = new URL(path, options.baseUrl); Object.entries(query).forEach(([k,v]) => v !== undefined && url.searchParams.set(k, String(v))); const headers: Record<string,string> = {'accept':'application/json'}; if (options.apiKey) headers['x-cg-demo-api-key'] = options.apiKey; const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs); try { const response = await fetchImpl(url, {headers, signal: controller.signal}); if (!response.ok) throw upstreamError(options.upstream, response.status, response.headers.get('retry-after')); return await response.json() as T; } catch (error) { if (error instanceof ApiError) throw error; if ((error as Error).name === 'AbortError') throw new ApiError('UPSTREAM_TIMEOUT', `${options.upstream} request timed out`, 504); throw new ApiError('UPSTREAM_UNAVAILABLE', `${options.upstream} request failed`, 502); } finally { clearTimeout(timer); } } };
+}
+export function coingeckoClient(options: Partial<ClientOptions> = {}) { return createClient({baseUrl: process.env.COINGECKO_BASE_URL ?? 'https://api.coingecko.com/api/v3', apiKey: process.env.COINGECKO_API_KEY, upstream:'coingecko', ...options}); }
+export function heliusClient(options: Partial<ClientOptions> = {}) { const key = assertServerSecret('HELIUS_API_KEY', process.env.HELIUS_API_KEY); return createClient({baseUrl: process.env.HELIUS_BASE_URL ?? 'https://api-mainnet.helius-rpc.com', apiKey:key, upstream:'helius', ...options}); }

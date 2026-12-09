@@ -1,0 +1,15 @@
+import { coingeckoClient, type HttpClient } from './client.js';
+import { contractId, currency, dateRange, mintAddress, positiveLimit, solanaAddress } from './validation.js';
+export interface Transfer { tx_hash?: string; from_address?: string; to_address?: string; token_address?: string; amount?: string | number; timestamp?: number; [key:string]: unknown }
+export interface Balance { token_address?: string; balance?: string | number; value_usd?: number; [key:string]: unknown }
+export interface TokenInfo { id?: string; name?: string; symbol?: string; address?: string; decimals?: number; image?: string; [key:string]: unknown }
+export interface Pool { address?: string; name?: string; base_token_price_usd?: string; quote_token_price_usd?: string; [key:string]: unknown }
+export interface MarketChart { prices: Array<[number, number]>; market_caps?: Array<[number, number]>; total_volumes?: Array<[number, number]> }
+const c = (client?: HttpClient) => client ?? coingeckoClient();
+export function transfers(address: string, opts: {limit?:unknown; before?:string; client?:HttpClient} = {}) { solanaAddress(address); return c(opts.client).get<{data: Transfer[]}>('/onchain/networks/solana/addresses/' + address + '/transactions', {limit: positiveLimit(opts.limit), before: opts.before}); }
+export function balances(address: string, opts: {limit?:unknown; client?:HttpClient} = {}) { solanaAddress(address); return c(opts.client).get<{data: Balance[]}>('/onchain/networks/solana/addresses/' + address + '/balances', {limit: positiveLimit(opts.limit)}); }
+export function genuineMintContract(mint: string, client?:HttpClient) { mintAddress(mint); return c(client).get<{data: TokenInfo}>('/onchain/networks/solana/tokens/' + mint); }
+export function tokenInfo(contract: string, client?:HttpClient) { contractId(contract); return c(client).get<{data: TokenInfo}>('/coins/' + encodeURIComponent(contract)); }
+export function pools(mint: string, opts: {limit?:unknown; client?:HttpClient} = {}) { mintAddress(mint); return c(opts.client).get<{data: Pool[]}>('/onchain/networks/solana/tokens/' + mint + '/pools', {page: 1, per_page: positiveLimit(opts.limit)}); }
+export function fiatPrice(ids: string[], vs = 'usd', client?:HttpClient) { if (!ids.length || ids.length > 100) throw new Error('ids must contain 1 to 100 assets'); return c(client).get<Record<string, {usd:number}>>('/simple/price', {ids: ids.join(','), vs_currencies: currency(vs)}); }
+export function historicalMarketChart(id: string, from?:number, to?:number, client?:HttpClient) { contractId(id); const range = dateRange(from,to); return c(client).get<MarketChart>('/coins/' + encodeURIComponent(id) + '/market_chart/range', {vs_currency:'usd', ...range}); }
