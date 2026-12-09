@@ -11,7 +11,13 @@ function clientFor(responses: Record<string, unknown>, error?: Error): HttpClien
     if (response === undefined) throw new Error(`unexpected path: ${path}`);
     return response as T;
   };
-  return { get: vi.fn(get) as unknown as HttpClient['get'] };
+  const post: HttpClient['post'] = async <T>(path: string): Promise<T> => {
+    if (error) throw error;
+    const response = responses[path];
+    if (response === undefined) throw new Error(`unexpected path: ${path}`);
+    return response as T;
+  };
+  return { get: vi.fn(get) as unknown as HttpClient['get'], post: vi.fn(post) as unknown as HttpClient['post'] };
 }
 
 describe('CoinGecko market intelligence', () => {
