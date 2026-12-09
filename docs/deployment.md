@@ -31,12 +31,23 @@ elif [ -d current ]; then
   migration="releases/0001-migrated-$(date +%Y%m%d%H%M%S)"
   mv current "$migration"
   ln -sfnT "$migration" current
+elif [ ! -e current ]; then
+  mapfile -t migrations < <(find /srv/handshake/releases -mindepth 1 -maxdepth 1 -type d -name '0001-migrated-*' -print | sort)
+  if [ "${#migrations[@]}" -ne 1 ]; then
+    echo "Cannot identify the exact migrated release; inspect /srv/handshake/releases before recovery" >&2
+    exit 1
+  fi
+  migration="${migrations[0]}"
+  ln -sfnT "$migration" current
+  echo "Restored current -> $migration after an interrupted migration"
 else
   echo "Missing /srv/handshake/current; create or restore it before continuing" >&2
   exit 1
 fi
 readlink -e current
 ```
+
+If the command was interrupted after `mv` but before the symlink was created, rerun the migration block above. It finds the single exact `0001-migrated-*` directory and recreates `current` without moving anything again. If it cannot identify exactly one candidate, stop and inspect the release directories; do not restart the service until `readlink -e /srv/handshake/current` resolves to the intended migrated release and its health check passes.
 
 The migrated directory must be a numbered entry under `/srv/handshake/releases` and `current` must be a symlink. A deployment must reject any other layout:
 
@@ -81,6 +92,23 @@ npm run typecheck
 npm test
 npm run build
 
+# Parse the same environment file that systemd will load; do not use inherited
+# variables or demo defaults when deciding which provider the restart will use.
+env_file=/srv/handshake/shared/.env
+test -f "$env_file" && test "$(stat -c '%a' "$env_file")" = 600
+env -i bash -c '
+  set -a
+  . "$1"
+  set +a
+  test -n "${COINGECKO_API_PLAN:-}" && test -n "${COINGECKO_BASE_URL:-}"
+  case "$COINGECKO_API_PLAN:$COINGECKO_BASE_URL" in
+    demo:https://api.coingecko.com/api/v3|demo:https://api.coingecko.com/api/v3/) ;;
+    pro:https://pro-api.coingecko.com/api/v3|pro:https://pro-api.coingecko.com/api/v3/)
+      test -n "${COINGECKO_API_KEY:-}" ;;
+    *) echo "Invalid CoinGecko plan/base URL in $1" >&2; exit 1 ;;
+  esac
+' bash "$env_file"
+
 # Switch only after every check passes; -T prevents accidental directory nesting.
 ln -sfnT "$release" /srv/handshake/current
 sudo systemctl restart handshake
@@ -103,7 +131,7 @@ API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-`COINGECKO_API_PLAN` must be `demo` or `pro`. For `demo`, use `https://api.coingecko.com/api/v3`; an API key is optional and, when supplied, is sent in the `x-cg-demo-api-key` header. For `pro`, use the provider's Pro base URL and set the server-only key; the client sends it in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
+`COINGECKO_API_PLAN` must be `demo` or `pro`. For `demo`, use `https://api.coingecko.com/api/v3`; an API key is optional and, when supplied, is sent in the `x-cg-demo-api-key` header. For `pro`, use `https://pro-api.coingecko.com/api/v3` (a trailing slash is also accepted) and set the server-only key; the client sends it in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
 
 ## systemd service
 
@@ -166,13 +194,20 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
-plan="${COINGECKO_API_PLAN:-demo}"
-base="${COINGECKO_BASE_URL:-https://api.coingecko.com/api/v3}"
-case "$plan:$base" in
-  demo:https://api.coingecko.com/api/v3) ;;
-  pro:*) test -n "${COINGECKO_API_KEY:-}"; grep -q 'api' <<<"$base" ;;
-  *) echo "target/provider plan mismatch: $plan $base" >&2; exit 1;;
-esac
+env_file=/srv/handshake/shared/.env
+test -f "$env_file" && test "$(stat -c '%a' "$env_file")" = 600
+env -i bash -c '
+  set -a
+  . "$1"
+  set +a
+  test -n "${COINGECKO_API_PLAN:-}" && test -n "${COINGECKO_BASE_URL:-}"
+  case "$COINGECKO_API_PLAN:$COINGECKO_BASE_URL" in
+    demo:https://api.coingecko.com/api/v3|demo:https://api.coingecko.com/api/v3/) ;;
+    pro:https://pro-api.coingecko.com/api/v3|pro:https://pro-api.coingecko.com/api/v3/)
+      test -n "${COINGECKO_API_KEY:-}" ;;
+    *) echo "Invalid CoinGecko plan/base URL in $1" >&2; exit 1 ;;
+  esac
+' bash "$env_file"
 
 ln -sfnT "$target" /srv/handshake/current
 sudo systemctl restart handshake

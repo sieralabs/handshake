@@ -14,7 +14,7 @@ const copy = {
 } as const;
 
 type Locale = keyof typeof copy;
-interface WalletEventsFeature { on(event: 'change', listener: (props: { accounts: readonly WalletAccountLike[] }) => void): () => void; }
+interface WalletEventsFeature { on(event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void): () => void; }
 
 function shortenAddress(value: string) { return value.length > 18 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value; }
 
@@ -39,6 +39,7 @@ export default function Home() {
     const events = wallet.wallet.features['standard:events'] as WalletEventsFeature | undefined;
     if (!events?.on) return;
     return events.on('change', ({ accounts }) => {
+      if (accounts === undefined) return;
       const account = accounts[0];
       setWallet(account ? { wallet: wallet.wallet, account } : null);
     });
