@@ -27,6 +27,7 @@ export interface StandardWalletLike {
 
 interface LegacySolanaProvider {
   isPhantom?: boolean;
+  isSolflare?: boolean;
   connect(): Promise<{ publicKey?: { toString(): string } }>;
 }
 
@@ -45,10 +46,11 @@ export function isBrowser(): boolean {
 }
 
 function legacyWallet(): StandardWalletLike | undefined {
-  const provider = (window as Window & { solana?: LegacySolanaProvider }).solana;
+  const browserWindow = window as Window & { solana?: LegacySolanaProvider; solflare?: LegacySolanaProvider };
+  const provider = browserWindow.solflare ?? browserWindow.solana;
   if (!provider?.connect) return undefined;
   return {
-    name: provider.isPhantom ? 'Phantom' : 'Solana wallet',
+    name: provider.isSolflare ? 'Solflare' : provider.isPhantom ? 'Phantom' : 'Solana wallet',
     chains: ['solana:mainnet'],
     accounts: [],
     features: {
