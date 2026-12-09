@@ -209,7 +209,16 @@ sudo journalctl -u handshake -f
 
 ## Reverse proxy and TLS
 
-Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly.
+Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly. The application uses `X-Real-IP` as its client rate-limit key, so the reverse proxy must overwrite `X-Real-IP` with the connection peer address and must not pass through a client-supplied value. Also overwrite `X-Forwarded-For` with the peer address rather than appending to an untrusted incoming chain. Direct exposure of the Node port is not supported because clients could then influence forwarding headers.
+
+For Nginx, use the equivalent of:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;
+```
 
 ## Health checks and rollback
 

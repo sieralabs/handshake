@@ -57,6 +57,8 @@ function legacyWallet(): StandardWalletLike | undefined {
   if (!provider?.connect) return undefined;
   const listeners = new Set<(props: { accounts?: readonly WalletAccountLike[] }) => void>();
   let bridgeBound = false;
+  let onAccountChanged: ((publicKey?: { toString(): string } | null) => void) | undefined;
+  let onDisconnect: (() => void) | undefined;
   const wallet: StandardWalletLike = {
     name: provider.isSolflare ? 'Solflare' : provider.isPhantom ? 'Phantom' : 'Solana wallet',
     chains: ['solana:mainnet'],
@@ -78,15 +80,25 @@ function legacyWallet(): StandardWalletLike | undefined {
           listeners.add(listener);
           if (!bridgeBound) {
             bridgeBound = true;
-            const update = (publicKey?: { toString(): string } | null) => {
+            onAccountChanged = (publicKey?: { toString(): string } | null) => {
               const address = publicKey?.toString();
               wallet.accounts = address ? [{ address, chains: ['solana:mainnet'] }] : [];
               for (const subscriber of listeners) subscriber({ accounts: wallet.accounts });
             };
-            provider.on?.('accountChanged', update);
-            provider.on?.('disconnect', () => update(null));
+            onDisconnect = () => onAccountChanged?.(null);
+            provider.on?.('accountChanged', onAccountChanged);
+            provider.on?.('disconnect', onDisconnect);
           }
-          return () => listeners.delete(listener);
+          return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0 && bridgeBound) {
+              if (onAccountChanged) provider.removeListener?.('accountChanged', onAccountChanged);
+              if (onDisconnect) provider.removeListener?.('disconnect', onDisconnect);
+              onAccountChanged = undefined;
+              onDisconnect = undefined;
+              bridgeBound = false;
+            }
+          };
         }
       }
     }

@@ -397,8 +397,16 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const decimals = typeof tokenInfo?.decimals === 'number' ? tokenInfo.decimals : undefined;
       const rawSupply = typeof tokenInfo?.supply === 'number' || typeof tokenInfo?.supply === 'string' ? Number(tokenInfo.supply) : undefined;
       const supplyUi = rawSupply !== undefined && Number.isFinite(rawSupply) && decimals !== undefined ? rawSupply / 10 ** decimals : undefined;
-      const mintAuthority = typeof tokenInfo?.mint_authority === 'string' ? tokenInfo.mint_authority : undefined;
-      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string' ? tokenInfo.freeze_authority : undefined;
+      const mintAuthority = typeof tokenInfo?.mint_authority === 'string'
+        ? tokenInfo.mint_authority
+        : tokenInfo?.mint_authority === null
+          ? null
+          : undefined;
+      const freezeAuthority = typeof tokenInfo?.freeze_authority === 'string'
+        ? tokenInfo.freeze_authority
+        : tokenInfo?.freeze_authority === null
+          ? null
+          : undefined;
       const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
 
       let top10Share: number | undefined;

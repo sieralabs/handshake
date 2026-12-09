@@ -56,6 +56,15 @@ describe('Signal Card', () => {
     expect((card.onchain[0].data.holderConcentration as { value: { top10Share: number } }).value.top10Share).toBe(0.41);
   });
 
+  it('preserves revoked authorities as explicit null and keeps the card verified', async () => {
+    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null } }) }));
+    expect(card.status).toBe('verified');
+    expect(card.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'REVOKED_MINT_AUTHORITY' }),
+      expect.objectContaining({ code: 'REVOKED_FREEZE_AUTHORITY' })
+    ]));
+  });
+
   it('turns an injected exact lookalike match into caution', async () => {
     const card = await buildSignalCard(mint, providers({ lookalike: async () => ({ match: { identityKey: 'x', enteredMint: mint, canonicalMint: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb' } }) }));
     expect(card.status).toBe('caution');
