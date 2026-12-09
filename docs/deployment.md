@@ -1,48 +1,100 @@
 # VPS deployment
 
-This runbook deploys Handshake as a Node.js process on a Linux VPS. It assumes the application has a production `build` and `start` script and that the repository's CI checks pass before release.
+This runbook deploys Handshake as a Node.js process on a Linux VPS. It assumes the application has a production `build` and `start` script and that the repository's CI checks pass before release. Run commands as the dedicated `handshake` deployment user unless prefixed with `sudo`.
 
 ## Server layout
 
-Use a dedicated deployment user and keep the application outside the web server's document root:
+Keep the application outside the web server's document root. Releases are immutable numbered directories; `current` is always a symlink to one release:
 
 ```text
 /srv/handshake/
-  current/       # active checkout or release
-  shared/.env    # production-only environment file
+  releases/0001-<revision>/
+  releases/0002-<revision>/
+  current -> releases/0002-<revision>
+  shared/.env
 ```
 
-Install Node.js LTS from the distribution's supported source. Keep the Node major version aligned with `.nvmrc` or the CI workflow when one is present. Open only SSH and the reverse-proxy ports in the VPS firewall.
+Install Node.js LTS from the distribution's supported source. Keep the Node major version aligned with `.nvmrc` or CI. Open only SSH and reverse-proxy ports in the VPS firewall.
 
-## Release steps
+## One-time migration from the old checkout
 
-Run these commands as the deployment user. Build and validate in a new release directory; switch `current` only after all checks pass:
+If `/srv/handshake/current` is an existing directory rather than a symlink, stop the service and migrate it once before using the release procedure. Do not deploy over an unmigrated directory and do not delete it until the migrated release has passed its health check:
 
 ```bash
 set -euo pipefail
 cd /srv/handshake
-release="releases/$(git rev-parse --short FETCH_HEAD 2>/dev/null || date +%Y%m%d%H%M%S)"
-mkdir -p "$release"
-git clone --no-checkout . "$release"
-git -C "$release" checkout <release-commit-or-tag>
-ln -sfn /srv/handshake/shared/.env "$release/.env"
+sudo systemctl stop handshake || true
+if [ -L current ]; then
+  echo "current is already a release symlink"
+elif [ -d current ]; then
+  mkdir -p releases
+  migration="releases/0001-migrated-$(date +%Y%m%d%H%M%S)"
+  mv current "$migration"
+  ln -sfnT "$migration" current
+else
+  echo "Missing /srv/handshake/current; create or restore it before continuing" >&2
+  exit 1
+fi
+readlink -e current
+```
+
+The migrated directory must be a numbered entry under `/srv/handshake/releases` and `current` must be a symlink. A deployment must reject any other layout:
+
+```bash
+test -L /srv/handshake/current
+case "$(readlink -f /srv/handshake/current)" in
+  /srv/handshake/releases/[0-9][0-9][0-9][0-9]-*) ;;
+  *) echo "current does not point to a numbered release" >&2; exit 1;;
+esac
+```
+
+## Release steps
+
+Clone from the explicit repository source, fetch the requested revision, and verify that the checkout is exactly that revision. Never use the previous checkout or `.` as the clone source. The release number must be unique and monotonically increasing.
+
+```bash
+set -euo pipefail
+cd /srv/handshake
+test -L /srv/handshake/current
+case "$(readlink -f /srv/handshake/current)" in
+  /srv/handshake/releases/[0-9][0-9][0-9][0-9]-*) ;;
+  *) echo "Refusing deployment: migrate /srv/handshake/current first" >&2; exit 1;;
+esac
+repository='https://github.com/sieralabs/handshake.git'
+revision='<release-commit-or-tag>'
+number='0003'
+release="/srv/handshake/releases/${number}-$(printf '%s' "$revision" | tr '/:' '--' | cut -c1-40)"
+test ! -e "$release"
+mkdir -p /srv/handshake/releases
+
+git clone --no-checkout "$repository" "$release"
+git -C "$release" fetch --quiet origin "$revision"
+git -C "$release" checkout --detach "$revision"
+expected="$(git -C "$release" rev-parse "$revision^{commit}")"
+actual="$(git -C "$release" rev-parse HEAD)"
+test "$actual" = "$expected"
+ln -sfnT /srv/handshake/shared/.env "$release/.env"
 cd "$release"
 npm ci
 npm run lint
 npm run typecheck
 npm test
 npm run build
-ln -sfn "$release" /srv/handshake/current
-sudo systemctl restart handshake && sudo systemctl --no-pager --full status handshake
+
+# Switch only after every check passes; -T prevents accidental directory nesting.
+ln -sfnT "$release" /srv/handshake/current
+sudo systemctl restart handshake
+sudo systemctl --no-pager --full status handshake
 ```
 
-Keep the previous release available until the new process passes its health check. After the restart, verify the public HTTPS URL and service journal before removing the previous release.
+Keep the previous release available until the new process passes its health check. Verify the public HTTPS URL and service journal before removing an old release. Do not put secrets in the repository or print `/srv/handshake/shared/.env` in logs.
 
-## Environment
+## Environment and CoinGecko plans
 
-Create `/srv/handshake/shared/.env` with mode `0600`. Set values appropriate for the deployment:
+Create `/srv/handshake/shared/.env` with mode `0600`:
 
 ```dotenv
+COINGECKO_API_PLAN=demo
 COINGECKO_BASE_URL=https://api.coingecko.com/api/v3
 COINGECKO_API_KEY=
 HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
@@ -51,11 +103,11 @@ API_TIMEOUT_MS=8000
 PORT=3000
 ```
 
-Do not commit this file or print it in deployment logs. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure the Helius provider; they do not change a Solana wallet cluster. Cluster selection belongs to the wallet/RPC configuration in the application and must be checked separately.
+`COINGECKO_API_PLAN` must be `demo` or `pro`. For `demo`, use `https://api.coingecko.com/api/v3`; an API key is optional and, when supplied, is sent in the `x-cg-demo-api-key` header. For `pro`, use the provider's Pro base URL and set the server-only key; the client sends it in `x-cg-pro-api-key`. The plan selector controls the header name, while `COINGECKO_BASE_URL` controls the endpoint; validate that the two values describe the same plan before a release. Never expose a paid key in browser code. `HELIUS_BASE_URL` and `HELIUS_API_KEY` configure Helius and do not select a Solana wallet cluster.
 
 ## systemd service
 
-Create `/etc/systemd/system/handshake.service` and replace the paths if the VPS uses a different layout:
+Create `/etc/systemd/system/handshake.service`:
 
 ```ini
 [Unit]
@@ -81,7 +133,7 @@ ProtectHome=true
 WantedBy=multi-user.target
 ```
 
-Enable the service after creating it:
+Enable it after creating it:
 
 ```bash
 sudo systemctl daemon-reload
@@ -89,28 +141,42 @@ sudo systemctl enable --now handshake
 sudo journalctl -u handshake -f
 ```
 
-The exact Node and npm paths vary by installation method. Confirm `ExecStart` with `command -v npm` for the `handshake` user.
-
 ## Reverse proxy and TLS
 
-Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward the original host and protocol headers, and configure the proxy's timeout and body-size limits for the application.
-
-Do not expose the Node port directly to the public internet. Renew certificates automatically and test renewal before the first release.
+Point the public hostname to the VPS and proxy it to `127.0.0.1:3000`. Terminate TLS at Nginx, Caddy, or the hosting provider. Forward original host and protocol headers, configure proxy timeouts and body-size limits, and do not expose the Node port directly.
 
 ## Health checks and rollback
 
-After a release, verify the public HTTPS URL, inspect the service journal, and confirm that CoinGecko requests and Solana RPC calls use the intended environment. Check that wallet connection prompts show the expected cluster.
+After a release, verify the public HTTPS URL, inspect the service journal, confirm the selected CoinGecko plan/base URL/key header behavior, and confirm Solana RPC calls use the intended environment and cluster.
 
-To roll back, check out the previous known-good release, reinstall its lockfile dependencies, rebuild it, and restart the service:
+A rollback must prepare and validate the target release before changing `current`. It must also explicitly verify that the target has the matching provider configuration; stop rather than switching to a release with a different plan or base URL:
 
 ```bash
 set -euo pipefail
 cd /srv/handshake
-ln -sfn /srv/handshake/releases/<previous-release> /srv/handshake/current
-cd /srv/handshake/current
+target='/srv/handshake/releases/<previous-numbered-release>'
+test -d "$target" && test ! -L "$target"
+case "$(basename "$target")" in [0-9][0-9][0-9][0-9]-*) ;; *) echo "target is not a numbered release" >&2; exit 1;; esac
+
+test -f "$target/package-lock.json"
+ln -sfnT /srv/handshake/shared/.env "$target/.env"
+cd "$target"
 npm ci
+npm run lint
+npm run typecheck
+npm test
 npm run build
-sudo systemctl restart handshake && sudo systemctl --no-pager --full status handshake
+plan="${COINGECKO_API_PLAN:-demo}"
+base="${COINGECKO_BASE_URL:-https://api.coingecko.com/api/v3}"
+case "$plan:$base" in
+  demo:https://api.coingecko.com/api/v3) ;;
+  pro:*) test -n "${COINGECKO_API_KEY:-}"; grep -q 'api' <<<"$base" ;;
+  *) echo "target/provider plan mismatch: $plan $base" >&2; exit 1;;
+esac
+
+ln -sfnT "$target" /srv/handshake/current
+sudo systemctl restart handshake
+sudo systemctl --no-pager --full status handshake
 ```
 
-Keep application logs and VPS metrics outside the repository. Alert on repeated process restarts, upstream rate limits, failed RPC calls, and certificate renewal errors.
+After rollback, repeat the public URL, journal, provider, and wallet-cluster checks. Keep logs and metrics outside the repository and alert on repeated restarts, upstream rate limits, failed RPC calls, and certificate renewal errors.

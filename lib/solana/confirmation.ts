@@ -11,13 +11,18 @@ export async function confirmSignature(connection: Connection, signature: string
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const remaining = deadline - Date.now();
-    const response = await Promise.race([
-      connection.getSignatureStatuses([signature]),
-      wait(remaining).then(() => { throw new Error(`Timed out waiting for transaction confirmation: ${signature}`); }),
-    ]);
-    const status = response.value[0];
-    if (status?.err) throw new Error(`Transaction ${signature} failed: ${JSON.stringify(status.err)}`);
-    if (status && commitmentSatisfied(status, commitment)) return status;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out waiting for transaction confirmation: ${signature}`)), remaining);
+      });
+      const response = await Promise.race([connection.getSignatureStatuses([signature]), timeout]);
+      const status = response.value[0];
+      if (status?.err) throw new Error(`Transaction ${signature} failed: ${JSON.stringify(status.err)}`);
+      if (status && commitmentSatisfied(status, commitment)) return status;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     await wait(Math.min(pollIntervalMs, Math.max(0, deadline - Date.now())));
   }
   throw new Error(`Timed out waiting for transaction confirmation: ${signature}`);
