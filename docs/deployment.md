@@ -49,6 +49,23 @@ readlink -e current
 
 If the command was interrupted after `mv` but before the symlink was created, rerun the migration block above. It finds the single exact `0001-migrated-*` directory and recreates `current` without moving anything again. If it cannot identify exactly one candidate, stop and inspect the release directories; do not restart the service until `readlink -e /srv/handshake/current` resolves to the intended migrated release and its health check passes.
 
+Before restarting `handshake`, verify that the selected release is the intended `0001-migrated-*` release. Do not restart the service if this verification fails. Once it succeeds, restart and run the health checks; if any check fails, stop and investigate before proceeding:
+
+```bash
+set -euo pipefail
+intended_migration="$(readlink -e /srv/handshake/current || true)"
+case "$intended_migration" in
+  /srv/handshake/releases/0001-migrated-*) ;;
+  *) echo "Refusing restart: current is not the intended 0001-migrated release" >&2; exit 1 ;;
+esac
+sudo systemctl restart handshake
+sudo systemctl is-active --quiet handshake
+curl --fail --silent --show-error https://<public-hostname>/health >/dev/null
+sudo journalctl -u handshake -n 100 --no-pager
+```
+
+Replace `<public-hostname>` with the configured HTTPS hostname. The `readlink` check must remain immediately before the restart so an interrupted or unexpected symlink change cannot be mistaken for a verified migration.
+
 The migrated directory must be a numbered entry under `/srv/handshake/releases` and `current` must be a symlink. A deployment must reject any other layout:
 
 ```bash
@@ -92,22 +109,35 @@ npm run typecheck
 npm test
 npm run build
 
-# Parse the same environment file that systemd will load; do not use inherited
-# variables or demo defaults when deciding which provider the restart will use.
+# Validate a deliberately limited EnvironmentFile subset. This parser rejects
+# shell syntax, quotes, escapes, expansions, inline comments, whitespace, and
+# continuations, then validates the exact values systemd will load for the
+# accepted KEY=value lines. It never sources the file in Bash.
 env_file=/srv/handshake/shared/.env
 test -f "$env_file" && test "$(stat -c '%a' "$env_file")" = 600
-env -i bash -c '
-  set -a
-  . "$1"
-  set +a
-  test -n "${COINGECKO_API_PLAN:-}" && test -n "${COINGECKO_BASE_URL:-}"
-  case "$COINGECKO_API_PLAN:$COINGECKO_BASE_URL" in
-    demo:https://api.coingecko.com/api/v3|demo:https://api.coingecko.com/api/v3/) ;;
-    pro:https://pro-api.coingecko.com/api/v3|pro:https://pro-api.coingecko.com/api/v3/)
-      test -n "${COINGECKO_API_KEY:-}" ;;
-    *) echo "Invalid CoinGecko plan/base URL in $1" >&2; exit 1 ;;
-  esac
-' bash "$env_file"
+python3 - "$env_file" <<'PY'
+import re, sys
+path = sys.argv[1]
+values = {}
+for number, raw in enumerate(open(path, encoding="utf-8"), 1):
+    line = raw.rstrip("\n")
+    if not line or line.startswith("#"):
+        continue
+    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)=([^\"'\\$#\s]*)", line)
+    if not match:
+        raise SystemExit(f"Unsupported systemd EnvironmentFile syntax at line {number}")
+    values[match.group(1)] = match.group(2)
+plan = values.get("COINGECKO_API_PLAN", "")
+base = values.get("COINGECKO_BASE_URL", "")
+if not plan or not base:
+    raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
+if (plan, base) in (("demo", "https://api.coingecko.com/api/v3"), ("demo", "https://api.coingecko.com/api/v3/")):
+    pass
+elif plan == "pro" and base in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/") and not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
+elif plan not in ("demo", "pro") or base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/", "https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+    raise SystemExit("Invalid CoinGecko plan/base URL")
+PY
 
 # Switch only after every check passes; -T prevents accidental directory nesting.
 ln -sfnT "$release" /srv/handshake/current
@@ -186,6 +216,17 @@ target='/srv/handshake/releases/<previous-numbered-release>'
 test -d "$target" && test ! -L "$target"
 case "$(basename "$target")" in [0-9][0-9][0-9][0-9]-*) ;; *) echo "target is not a numbered release" >&2; exit 1;; esac
 
+target_real="$(readlink -e "$target")"
+current_real="$(readlink -e /srv/handshake/current || true)"
+if [ "$current_real" = "$target_real" ]; then
+  echo "Rollback target is already selected; resuming with activation and health checks"
+  sudo systemctl restart handshake
+  sudo systemctl is-active --quiet handshake
+  curl --fail --silent --show-error https://<public-hostname>/health >/dev/null
+  sudo journalctl -u handshake -n 100 --no-pager
+  exit 0
+fi
+
 test -f "$target/package-lock.json"
 ln -sfnT /srv/handshake/shared/.env "$target/.env"
 cd "$target"
@@ -196,18 +237,31 @@ npm test
 npm run build
 env_file=/srv/handshake/shared/.env
 test -f "$env_file" && test "$(stat -c '%a' "$env_file")" = 600
-env -i bash -c '
-  set -a
-  . "$1"
-  set +a
-  test -n "${COINGECKO_API_PLAN:-}" && test -n "${COINGECKO_BASE_URL:-}"
-  case "$COINGECKO_API_PLAN:$COINGECKO_BASE_URL" in
-    demo:https://api.coingecko.com/api/v3|demo:https://api.coingecko.com/api/v3/) ;;
-    pro:https://pro-api.coingecko.com/api/v3|pro:https://pro-api.coingecko.com/api/v3/)
-      test -n "${COINGECKO_API_KEY:-}" ;;
-    *) echo "Invalid CoinGecko plan/base URL in $1" >&2; exit 1 ;;
-  esac
-' bash "$env_file"
+# Validate the same restricted systemd EnvironmentFile subset used above; do
+# not source the file in Bash because shell parsing is not systemd parsing.
+python3 - "$env_file" <<'PY'
+import re, sys
+path = sys.argv[1]
+values = {}
+for number, raw in enumerate(open(path, encoding="utf-8"), 1):
+    line = raw.rstrip("\n")
+    if not line or line.startswith("#"):
+        continue
+    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)=([^\"'\\$#\s]*)", line)
+    if not match:
+        raise SystemExit(f"Unsupported systemd EnvironmentFile syntax at line {number}")
+    values[match.group(1)] = match.group(2)
+plan = values.get("COINGECKO_API_PLAN", "")
+base = values.get("COINGECKO_BASE_URL", "")
+if not plan or not base:
+    raise SystemExit("COINGECKO_API_PLAN and COINGECKO_BASE_URL are required")
+if (plan, base) in (("demo", "https://api.coingecko.com/api/v3"), ("demo", "https://api.coingecko.com/api/v3/")):
+    pass
+elif plan == "pro" and base in ("https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/") and not values.get("COINGECKO_API_KEY", ""):
+    raise SystemExit("COINGECKO_API_KEY is required for the pro plan")
+elif plan not in ("demo", "pro") or base not in ("https://api.coingecko.com/api/v3", "https://api.coingecko.com/api/v3/", "https://pro-api.coingecko.com/api/v3", "https://pro-api.coingecko.com/api/v3/"):
+    raise SystemExit("Invalid CoinGecko plan/base URL")
+PY
 
 ln -sfnT "$target" /srv/handshake/current
 sudo systemctl restart handshake
