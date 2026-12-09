@@ -25,6 +25,11 @@ export interface StandardWalletLike {
   features: WalletFeatureLike;
 }
 
+interface LegacySolanaProvider {
+  isPhantom?: boolean;
+  connect(): Promise<{ publicKey?: { toString(): string } }>;
+}
+
 export interface WalletSelection {
   wallet: StandardWalletLike;
   account: WalletAccountLike;
@@ -39,13 +44,33 @@ export function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof navigator !== "undefined";
 }
 
+function legacyWallet(): StandardWalletLike | undefined {
+  const provider = (window as Window & { solana?: LegacySolanaProvider }).solana;
+  if (!provider?.connect) return undefined;
+  return {
+    name: provider.isPhantom ? 'Phantom' : 'Solana wallet',
+    chains: ['solana:mainnet'],
+    accounts: [],
+    features: {
+      'standard:connect': {
+        connect: async () => {
+          const result = await provider.connect();
+          const address = result.publicKey?.toString();
+          return { accounts: address ? [{ address, chains: ['solana:mainnet'] }] : [] };
+        }
+      }
+    }
+  };
+}
+
 /** Discover Wallet Standard wallets only in a browser; SSR returns an empty list. */
 export async function discoverWallets(): Promise<readonly StandardWalletLike[]> {
   if (!isBrowser()) return [];
   try {
     const standardApp = await import("@wallet-standard/app");
     const wallets = standardApp.getWallets().get();
-    return wallets as unknown as readonly StandardWalletLike[];
+    const compatible = wallets as unknown as readonly StandardWalletLike[];
+    return compatible.length ? compatible : (legacyWallet() ? [legacyWallet() as StandardWalletLike] : []);
   } catch {
     // The app can run without the optional Wallet Standard package or without wallets.
     return [];
