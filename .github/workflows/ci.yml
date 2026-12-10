@@ -47,7 +47,9 @@ jobs:
     name: E2E
     needs: validate
     runs-on: ubuntu-22.04
-    container: mcr.microsoft.com/playwright:v1.52.0-noble
+    container:
+      image: mcr.microsoft.com/playwright:v1.52.0-noble
+      options: --ipc=host
 
     steps:
       - name: Check out repository
