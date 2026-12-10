@@ -10,7 +10,7 @@ The repository is ready for a live provider-backed Signal Card demo. The browser
 
 - Product message: the page says “Know what you’re signing” and explains lookalike-token risk.
 - User journey: English send/receive tabs, address entry, explicit check action, and wallet connection attempt.
-- Safety boundary: no lookup result is fabricated when the provider is absent; no transaction is created by the current page flow.
+- Safety boundary: no lookup result is fabricated when the provider is absent. Inspection alone is read-only; a transaction is only built, wallet-signed, and submitted when the user explicitly sends, after acknowledging any non-Genuine warnings.
 - Server foundation: typed CoinGecko and Helius adapters validate inputs, apply timeouts, and normalize upstream errors.
 - Solana foundation: Wallet Standard connection, SPL transfer construction, Solana Pay payloads, action-link HTTPS checks, and confirmation helpers.
 - Security evidence: canonical-address checks, exact-mint comparison, trusted-program checks, revoked-authority checks, error sanitization, and secret redaction tests.
