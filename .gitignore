@@ -6,6 +6,8 @@ dist/
 build/
 coverage/
 .next/
+test-results/
+playwright-report/
 *.tsbuildinfo
 
 # Local environment files
