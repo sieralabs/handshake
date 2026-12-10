@@ -203,7 +203,7 @@ export default function Home() {
   const [verifiedMint, setVerifiedMint] = useState<string | null>(null);
   const [recipient, setRecipient] = useState('');
   const [cluster, setCluster] = useState<SolanaCluster>('mainnet-beta');
-  const [riskAck, setRiskAck] = useState(false);
+  const [riskAckKey, setRiskAckKey] = useState<string | null>(null);
   const [sendStage, setSendStage] = useState<SendStage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SplSendReceipt | null>(null);
@@ -211,7 +211,7 @@ export default function Home() {
   const toastTimerRef = useRef<number | undefined>(undefined);
 
   function resetSend() {
-    setRiskAck(false);
+    setRiskAckKey(null);
     setSendError(null);
     setReceipt(null);
   }
@@ -308,9 +308,9 @@ export default function Home() {
           ? 'state-unavailable'
           : '';
 
-  const normalizedAmount = amount.replace(/,/g, '').trim();
+  const normalizedAmount = amount.trim();
   const amountError = normalizedAmount && !/^\d+(?:\.\d+)?$/.test(normalizedAmount)
-    ? 'Enter a non-negative decimal amount, or leave it blank.'
+    ? 'Enter a non-negative amount using a dot for decimals and no commas, or leave it blank.'
     : null;
   const parsedAmount = Number(normalizedAmount);
   const estimatedUsd =
@@ -466,6 +466,8 @@ export default function Home() {
     }
   }, [recipientTrimmed, mint]);
   const inspectedForSend = hasSignal && !checking && Boolean(result);
+  const ackKey = inspectedForSend ? `${mint.trim()}|${result?.status ?? ''}|${result?.checkedAt ?? ''}` : null;
+  const riskAck = ackKey !== null && riskAckKey === ackKey;
   const needsAck = requiresRiskAcknowledgement(result?.status);
   const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
   const sendBlockers = [
@@ -840,7 +842,7 @@ export default function Home() {
                       ))}
                     </ul>
                     <label className="ack-row">
-                      <input type="checkbox" checked={riskAck} onChange={(event) => setRiskAck(event.target.checked)} />
+                      <input type="checkbox" checked={riskAck} onChange={(event) => setRiskAckKey(event.target.checked ? ackKey : null)} />
                       <span>I reviewed these warnings and still want to send this token.</span>
                     </label>
                   </div>

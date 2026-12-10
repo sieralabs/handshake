@@ -118,6 +118,7 @@ function rpcResult(method: string, params: unknown[], log: RpcLog): unknown {
   const context = { slot: 1, apiVersion: '2.0.0' };
   switch (method) {
     case 'getAccountInfo':
+      if (params[0] !== ACTIVE_AUTHORITY) return { context, value: null };
       return {
         context,
         value: {
@@ -148,8 +149,11 @@ async function installTestWallet(page: Page): Promise<void> {
     (window as unknown as { solana: unknown }).solana = {
       isPhantom: true,
       connect: async () => ({ publicKey: { toString: () => address } }),
-      // Returns the transaction unchanged; the mocked RPC accepts it without verifying signatures.
-      signTransaction: async (transaction: unknown) => transaction
+      // Adds a placeholder signature; the mocked RPC accepts it without verifying signatures.
+      signTransaction: async (transaction: { signatures: Array<{ signature: Uint8Array | null }> }) => {
+        transaction.signatures[0].signature = new Uint8Array(64).fill(7);
+        return transaction;
+      }
     };
   }, SENDER);
 }
@@ -398,6 +402,33 @@ test.describe('Safe SPL send', () => {
     expect(transfer?.keys[2].pubkey.toBase58()).toBe(getAssociatedTokenAddressSync(mint, new PublicKey(RECIPIENT)).toBase58());
     expect(transfer?.keys[3].pubkey.toBase58()).toBe(SENDER);
     expect(sent.feePayer?.toBase58()).toBe(SENDER);
+  });
+
+  test('clears the risk confirmation when another token is chosen', async ({ page }) => {
+    await installTestWallet(page);
+    await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
+    await page.getByLabel('Transfer amount').fill('1');
+    await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    const ack = page.getByLabel('I reviewed these warnings and still want to send this token.');
+    await ack.check();
+    await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeEnabled();
+
+    await page.getByRole('button', { name: 'Demo: known lookalike' }).click();
+    await expect(page.getByRole('group', { name: 'Risk confirmation' })).toContainText('known lookalike');
+    await expect(ack).not.toBeChecked();
+    await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
+  });
+
+  test('rejects comma decimals instead of reinterpreting the amount', async ({ page }) => {
+    await installFixtures(page);
+    await page.goto('/');
+    await page.getByLabel('Transfer amount').fill('1,5');
+    await expect(page.getByText('using a dot for decimals and no commas')).toBeVisible();
   });
 
   test('blocks sending until a valid recipient is typed', async ({ page }) => {
