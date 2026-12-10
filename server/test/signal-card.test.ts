@@ -77,6 +77,16 @@ describe('Signal Card', () => {
     ]));
   });
 
+  it('does not treat whitespace-only authorities as active', async () => {
+    const card = await buildSignalCard(mint, providers({
+      helius: async () => ({ onchain: { mintAuthority: '  ', freezeAuthority: '' } })
+    }));
+    expect(card.status).toBe('verified');
+    expect(card.score).toBe(100);
+    expect(card.checks.some((check) => check.code === 'ACTIVE_MINT_AUTHORITY')).toBe(false);
+    expect(card.checks.some((check) => check.code === 'ACTIVE_FREEZE_AUTHORITY')).toBe(false);
+  });
+
   it('preserves revoked authorities as explicit null and keeps the card verified', async () => {
     const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null } }) }));
     expect(card.status).toBe('verified');
