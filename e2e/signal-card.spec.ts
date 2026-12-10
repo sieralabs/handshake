@@ -442,6 +442,36 @@ test.describe('Safe SPL send', () => {
     await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
   });
 
+  test('pauses sending until an earlier unconfirmed transfer is reconciled', async ({ page }) => {
+    await installTestWallet(page);
+    await installFixtures(page);
+    await page.addInitScript((pending) => {
+      if (!window.sessionStorage.getItem('seeded')) {
+        window.localStorage.setItem('handshake.pending.send.v1', JSON.stringify(pending));
+        window.sessionStorage.setItem('seeded', '1');
+      }
+    }, { signature: FAKE_SIGNATURE, cluster: 'devnet', lastValidBlockHeight: 1_000, mint: ACTIVE_AUTHORITY, recipient: RECIPIENT, amountUi: '1' });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
+    await page.getByLabel('Transfer amount').fill('1');
+    await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await page.getByLabel('I reviewed these warnings and still want to send this token.').check();
+
+    const pending = page.getByRole('status', { name: 'Pending transfer' });
+    await expect(pending).toContainText(FAKE_SIGNATURE);
+    await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
+    await expect(page.getByText('Check the earlier transfer below before sending again.')).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('status', { name: 'Pending transfer' })).toContainText(FAKE_SIGNATURE);
+    await page.getByRole('button', { name: 'Check transfer status' }).click();
+    await expect(page.getByText('The earlier transfer confirmed on-chain. Do not send it again.')).toBeVisible();
+    await expect(page.getByRole('status', { name: 'Pending transfer' })).toHaveCount(0);
+  });
+
   test('rejects comma decimals instead of reinterpreting the amount', async ({ page }) => {
     await installFixtures(page);
     await page.goto('/');

@@ -8,13 +8,16 @@ import {
   CLUSTERS,
   SendFlowError,
   executeSplSend,
+  explorerTxUrl,
   parseRecipient,
+  reconcilePendingSend,
   requiresRiskAcknowledgement,
   UNCONFIRMED_AUTHORITIES_REASON,
   MAINNET_ONLY_SIGNAL_REASON,
   authoritiesConfirmedRevoked,
   rpcUrlFor,
   walletCanSign,
+  type PendingSend,
   type SendStage,
   type SolanaCluster,
   type SplSendReceipt
@@ -81,6 +84,16 @@ const PRICING = [
 ] as const;
 
 const RECENT_STORAGE_KEY = 'handshake.recent.mints.v1';
+const PENDING_SEND_STORAGE_KEY = 'handshake.pending.send.v1';
+
+function readPendingSend(): PendingSend | null {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(PENDING_SEND_STORAGE_KEY) ?? 'null') as PendingSend | null;
+    return parsed && typeof parsed.signature === 'string' && parsed.cluster in CLUSTERS ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 const FAQS = [
@@ -210,6 +223,9 @@ export default function Home() {
   const [sendStage, setSendStage] = useState<SendStage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SplSendReceipt | null>(null);
+  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+  const [pendingNote, setPendingNote] = useState<string | null>(null);
+  const [checkingPending, setCheckingPending] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimerRef = useRef<number | undefined>(undefined);
 
@@ -239,6 +255,45 @@ export default function Home() {
       // Ignore storage errors.
     }
   }, []);
+
+  useEffect(() => {
+    setPendingSend(readPendingSend());
+  }, []);
+
+  function storePendingSend(next: PendingSend | null) {
+    setPendingSend(next);
+    try {
+      if (next) window.localStorage.setItem(PENDING_SEND_STORAGE_KEY, JSON.stringify(next));
+      else window.localStorage.removeItem(PENDING_SEND_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  async function checkPendingSend() {
+    if (!pendingSend || checkingPending) return;
+    setCheckingPending(true);
+    setPendingNote(null);
+    try {
+      const outcome = await reconcilePendingSend(new Connection(rpcUrlFor(pendingSend.cluster), 'confirmed'), pendingSend);
+      if (outcome === 'pending') {
+        setPendingNote('The earlier transfer is still pending. Check again shortly.');
+        return;
+      }
+      storePendingSend(null);
+      setPendingNote(
+        outcome === 'confirmed'
+          ? 'The earlier transfer confirmed on-chain. Do not send it again.'
+          : outcome === 'failed'
+            ? 'The earlier transfer failed on-chain; nothing moved. You can send again.'
+            : 'The earlier transfer expired without landing; nothing moved. You can send again.'
+      );
+    } catch {
+      setPendingNote('Could not reach the network to check the earlier transfer. Try again.');
+    } finally {
+      setCheckingPending(false);
+    }
+  }
 
   useEffect(() => {
     const shared = new URLSearchParams(window.location.search).get('mint')?.trim();
@@ -481,6 +536,7 @@ export default function Home() {
   if (result?.status !== 'Genuine' && !result?.riskReasons?.length) ackReasons.push(statusCopy.text);
   const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
   const sendBlockers = [
+    pendingSend ? 'Check the earlier transfer below before sending again.' : null,
     !wallet ? 'Connect a wallet.' : null,
     wallet && !walletCanSign(wallet) ? 'The connected wallet cannot sign transactions.' : null,
     !recipientTrimmed ? 'Enter a recipient address.' : recipientError,
@@ -494,6 +550,7 @@ export default function Home() {
     if (!wallet || sendBlockers.length > 0 || sending) return;
     setSendError(null);
     setReceipt(null);
+    setPendingNote(null);
     try {
       const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
       const next = await executeSplSend({
@@ -507,6 +564,7 @@ export default function Home() {
       });
       setReceipt(next);
     } catch (error) {
+      if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
       setSendError(
         error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
       );
@@ -873,6 +931,28 @@ export default function Home() {
                     {sendError}
                   </p>
                 )}
+                {pendingSend && (
+                  <div className="receipt" role="status" aria-label="Pending transfer">
+                    <p className="context-panel-title">Earlier transfer not yet confirmed</p>
+                    <p>
+                      {pendingSend.amountUi} {shorten(pendingSend.mint)} to <code>{pendingSend.recipient}</code> on{' '}
+                      {CLUSTERS[pendingSend.cluster].label}. Sending is paused until its outcome is known.
+                    </p>
+                    <dl>
+                      <dt>Signature</dt>
+                      <dd>
+                        <code>{pendingSend.signature}</code>
+                      </dd>
+                    </dl>
+                    <a href={explorerTxUrl(pendingSend.signature, pendingSend.cluster)} target="_blank" rel="noreferrer noopener">
+                      View on Solana Explorer ↗
+                    </a>
+                    <button type="button" className="mini-btn" onClick={() => void checkPendingSend()} disabled={checkingPending}>
+                      {checkingPending ? 'Checking…' : 'Check transfer status'}
+                    </button>
+                  </div>
+                )}
+                {pendingNote && <p className="field-hint" role="status">{pendingNote}</p>}
                 {receipt && (
                   <div className="receipt" role="status" aria-label="Transfer receipt">
                     <p className="context-panel-title">Transfer confirmed</p>

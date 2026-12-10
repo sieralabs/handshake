@@ -85,11 +85,36 @@ export function formatUnits(units: bigint, decimals: number): string {
   return fraction ? `${whole}.${fraction}` : whole.toString();
 }
 
+/** A submitted transfer whose outcome is unknown and must be reconciled before another send. */
+export interface PendingSend {
+  signature: string;
+  cluster: SolanaCluster;
+  lastValidBlockHeight: number;
+  mint: string;
+  recipient: string;
+  amountUi: string;
+}
+
 export class SendFlowError extends Error {
-  constructor(public readonly code: string, message: string) {
+  constructor(public readonly code: string, message: string, public readonly pending?: PendingSend) {
     super(message);
     this.name = "SendFlowError";
   }
+}
+
+export type PendingSendOutcome = "confirmed" | "failed" | "expired" | "pending";
+
+/** Resolve a pending send: a confirmed status is final; no status after the blockhash expired means it can never land. */
+export async function reconcilePendingSend(connection: Connection, pending: PendingSend): Promise<PendingSendOutcome> {
+  const lookup = () => connection.getSignatureStatuses([pending.signature], { searchTransactionHistory: true });
+  const first = (await lookup()).value[0];
+  if (first && (first.confirmationStatus === "confirmed" || first.confirmationStatus === "finalized")) {
+    return first.err ? "failed" : "confirmed";
+  }
+  if (first) return "pending";
+  const height = await connection.getBlockHeight("confirmed");
+  if (height <= pending.lastValidBlockHeight) return "pending";
+  return (await lookup()).value[0] ? "pending" : "expired";
 }
 
 export interface MintInfo {
@@ -280,6 +305,14 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   const ownerSignature = signedTransaction.signatures.find((entry) => entry.publicKey.equals(owner))?.signature;
   if (!ownerSignature) throw new SendFlowError("wallet_rejected", "The wallet did not sign the transaction; nothing was sent.");
   const localSignature = encodeBase58(ownerSignature);
+  const pendingFor = (signature: string): PendingSend => ({
+    signature,
+    cluster,
+    lastValidBlockHeight: transaction.lastValidBlockHeight ?? 0,
+    mint: mint.toBase58(),
+    recipient: recipient.toBase58(),
+    amountUi: formatUnits(amount, decimals)
+  });
   let signature: string;
   try {
     signature = await connection.sendRawTransaction(signed, { preflightCommitment: "confirmed" });
@@ -287,7 +320,8 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
     if (error instanceof SendTransactionError) throw new SendFlowError("submit_failed", rpcMessage(error));
     throw new SendFlowError(
       "submit_unknown",
-      `The network did not answer, so the transfer may or may not have been sent. Check the explorer before retrying. Signature: ${localSignature}`
+      `The network did not answer, so the transfer may or may not have been sent. Check the explorer before retrying. Signature: ${localSignature}`,
+      pendingFor(localSignature)
     );
   }
 
@@ -295,10 +329,14 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   try {
     await confirmSignature(connection, signature, { commitment: "confirmed", timeoutMs: input.confirmationTimeoutMs ?? 90_000 });
   } catch (error) {
-    const message = error instanceof TransactionFailedError
-      ? "The transaction was submitted but failed on-chain."
-      : "The transaction was submitted but not confirmed in time. Check the explorer before retrying.";
-    throw new SendFlowError("confirm_failed", `${message} Signature: ${signature}`);
+    if (error instanceof TransactionFailedError) {
+      throw new SendFlowError("confirm_failed", `The transaction was submitted but failed on-chain. Signature: ${signature}`);
+    }
+    throw new SendFlowError(
+      "confirm_failed",
+      `The transaction was submitted but not confirmed in time. Check the explorer before retrying. Signature: ${signature}`,
+      pendingFor(signature)
+    );
   }
 
   return {

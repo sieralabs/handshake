@@ -8,6 +8,7 @@ import {
   parseRecipient,
   parseUiAmount,
   requiresRiskAcknowledgement,
+  reconcilePendingSend,
   SendFlowError
 } from '../../lib/solana/send-flow';
 import type { WalletSelection } from '../../lib/solana/wallet';
@@ -182,6 +183,30 @@ describe('executeSplSend', () => {
     expect(error).toMatchObject({ code: 'confirm_failed' });
     expect((error as SendFlowError).message).toContain('not confirmed in time');
     expect((error as SendFlowError).message).not.toContain('failed on-chain');
+    expect((error as SendFlowError).pending).toMatchObject({
+      signature: 'SignatureFromRpc111', cluster: 'devnet', lastValidBlockHeight: 100, recipient: recipient.toBase58(), amountUi: '1'
+    });
+  });
+
+  it('reconciles a pending send from its status and blockhash expiry', async () => {
+    const pending = {
+      signature: 'SignatureFromRpc111', cluster: 'devnet' as const, lastValidBlockHeight: 100,
+      mint: mint.toBase58(), recipient: recipient.toBase58(), amountUi: '1'
+    };
+    const statuses = (value: unknown) => vi.fn(async () => ({ value: [value] }));
+    await expect(reconcilePendingSend(fakeConnection(), pending)).resolves.toBe('confirmed');
+    await expect(reconcilePendingSend(fakeConnection({
+      getSignatureStatuses: statuses({ confirmationStatus: 'finalized', err: { InstructionError: [1, 'Custom'] } })
+    }), pending)).resolves.toBe('failed');
+    await expect(reconcilePendingSend(fakeConnection({
+      getSignatureStatuses: statuses({ confirmationStatus: 'processed', err: null })
+    }), pending)).resolves.toBe('pending');
+    await expect(reconcilePendingSend(fakeConnection({
+      getSignatureStatuses: statuses(null), getBlockHeight: vi.fn(async () => 100)
+    }), pending)).resolves.toBe('pending');
+    await expect(reconcilePendingSend(fakeConnection({
+      getSignatureStatuses: statuses(null), getBlockHeight: vi.fn(async () => 151)
+    }), pending)).resolves.toBe('expired');
   });
 
   it('reports an observed on-chain error as a failure', async () => {
@@ -190,7 +215,7 @@ describe('executeSplSend', () => {
     });
     await expect(executeSplSend({
       connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
-    })).rejects.toThrow('failed on-chain');
+    })).rejects.toMatchObject({ code: 'confirm_failed', pending: undefined, message: expect.stringContaining('failed on-chain') });
   });
 
   it('does not report a processed-only error as a final on-chain failure', async () => {
@@ -227,6 +252,7 @@ describe('executeSplSend', () => {
     expect(error).toMatchObject({ code: 'submit_unknown' });
     const signed = Transaction.from(vi.mocked(connection.sendRawTransaction).mock.calls[0][0] as Uint8Array);
     expect((error as SendFlowError).message).toContain(bs58Signature(signed.signature!));
+    expect((error as SendFlowError).pending?.signature).toBe(bs58Signature(signed.signature!));
   });
 
   it('reports a definite rejection when the RPC returns an error', async () => {
