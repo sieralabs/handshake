@@ -258,6 +258,11 @@ export default function Home() {
 
   useEffect(() => {
     setPendingSend(readPendingSend());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === PENDING_SEND_STORAGE_KEY) setPendingSend(readPendingSend());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
   function storePendingSend(next: PendingSend | null) {
@@ -548,6 +553,11 @@ export default function Home() {
 
   async function send() {
     if (!wallet || sendBlockers.length > 0 || sending) return;
+    const stored = readPendingSend();
+    if (stored) {
+      setPendingSend(stored);
+      return;
+    }
     setSendError(null);
     setReceipt(null);
     setPendingNote(null);
