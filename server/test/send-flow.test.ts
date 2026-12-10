@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Keypair, PublicKey, Transaction, type Connection } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { Keypair, PublicKey, SendTransactionError, SystemProgram, Transaction, type Connection } from '@solana/web3.js';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 import {
   executeSplSend,
   explorerTxUrl,
@@ -16,11 +16,21 @@ const sender = Keypair.generate();
 const recipient = Keypair.generate().publicKey;
 const mint = Keypair.generate().publicKey;
 
+function bs58Signature(bytes: Uint8Array): string {
+  const alphabet = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+  let value = BigInt('0x' + Buffer.from(bytes).toString('hex'));
+  let out = '';
+  while (value > 0n) { out = alphabet[Number(value % 58n)] + out; value /= 58n; }
+  for (const byte of bytes) { if (byte !== 0) break; out = '1' + out; }
+  return out;
+}
+
 function fakeConnection(overrides: Partial<Record<string, unknown>> = {}) {
   return {
     getParsedAccountInfo: vi.fn(async () => ({
       value: { owner: TOKEN_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6 } } } }
     })),
+    getAccountInfo: vi.fn(async () => null),
     getTokenAccountBalance: vi.fn(async () => ({ value: { amount: '5000000' } })),
     getLatestBlockhash: vi.fn(async () => ({ blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 100 })),
     sendRawTransaction: vi.fn(async () => 'SignatureFromRpc111'),
@@ -119,6 +129,63 @@ describe('executeSplSend', () => {
       connection, selection: tampering, cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
     })).rejects.toMatchObject({ code: 'wallet_modified' });
     expect(connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
+
+  it('refuses to submit when the wallet adds extra instructions', async () => {
+    const connection = fakeConnection();
+    const extra = wallet((tx) => {
+      const transaction = Transaction.from(tx);
+      transaction.add(SystemProgram.transfer({ fromPubkey: sender.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1_000_000 }));
+      transaction.partialSign(sender);
+      return new Uint8Array(transaction.serialize());
+    });
+    await expect(executeSplSend({
+      connection, selection: extra, cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'wallet_modified' });
+    expect(connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects a recipient that is a token mint or token account', async () => {
+    const connection = fakeConnection({ getAccountInfo: vi.fn(async () => ({ owner: TOKEN_PROGRAM_ID, executable: false })) });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'invalid_recipient' });
+    expect(connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects Token-2022 mints with scaled display amounts', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: {
+          owner: TOKEN_2022_PROGRAM_ID,
+          data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [{ extension: 'scaledUiAmountConfig', state: {} }] } } }
+        }
+      }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'unsupported_mint' });
+  });
+
+  it('reports an unknown outcome with the signature when the RPC does not answer', async () => {
+    const connection = fakeConnection({ sendRawTransaction: vi.fn(async () => { throw new TypeError('fetch failed'); }) });
+    const error = await executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    }).catch((caught: unknown) => caught as SendFlowError);
+    expect(error).toMatchObject({ code: 'submit_unknown' });
+    const signed = Transaction.from(vi.mocked(connection.sendRawTransaction).mock.calls[0][0] as Uint8Array);
+    expect((error as SendFlowError).message).toContain(bs58Signature(signed.signature!));
+  });
+
+  it('reports a definite rejection when the RPC returns an error', async () => {
+    const connection = fakeConnection({
+      sendRawTransaction: vi.fn(async () => {
+        throw new SendTransactionError({ action: 'send', signature: '', transactionMessage: 'Blockhash not found', logs: [] });
+      })
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'submit_failed' });
   });
 
   it('stops before signing when the token balance is too low', async () => {

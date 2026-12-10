@@ -1,4 +1,4 @@
-import { Connection, PublicKey, Transaction, type Commitment } from "@solana/web3.js";
+import { Connection, PublicKey, SendTransactionError, Transaction, type Commitment } from "@solana/web3.js";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
 import { buildSplTransferTransaction, MAX_U64 } from "./transfer";
 import { confirmSignature } from "./confirmation";
@@ -85,6 +85,8 @@ export interface MintInfo {
   programId: PublicKey;
 }
 
+const SCALED_AMOUNT_EXTENSIONS = new Set(["scaledUiAmountConfig", "interestBearingConfig"]);
+
 export async function fetchMintInfo(connection: Connection, mint: PublicKey, commitment: Commitment = "confirmed"): Promise<MintInfo> {
   const response = await connection.getParsedAccountInfo(mint, commitment);
   const account = response.value;
@@ -93,10 +95,19 @@ export async function fetchMintInfo(connection: Connection, mint: PublicKey, com
   if (!programId.equals(TOKEN_PROGRAM_ID) && !programId.equals(TOKEN_2022_PROGRAM_ID)) {
     throw new SendFlowError("not_a_mint", "This address is not an SPL token mint on the selected network.");
   }
-  const parsed = (account.data as { parsed?: { type?: string; info?: { decimals?: unknown } } }).parsed;
+  const parsed = (account.data as {
+    parsed?: { type?: string; info?: { decimals?: unknown; extensions?: Array<{ extension?: unknown }> } };
+  }).parsed;
   const decimals = parsed?.info?.decimals;
   if (parsed?.type !== "mint" || typeof decimals !== "number") {
     throw new SendFlowError("not_a_mint", "This address is not an SPL token mint on the selected network.");
+  }
+  const extensions = Array.isArray(parsed.info?.extensions) ? parsed.info.extensions : [];
+  if (extensions.some((entry) => typeof entry?.extension === "string" && SCALED_AMOUNT_EXTENSIONS.has(entry.extension))) {
+    throw new SendFlowError(
+      "unsupported_mint",
+      "This token uses a scaled or interest-bearing display amount, which Handshake does not support for sends yet."
+    );
   }
   return { decimals, programId };
 }
@@ -157,6 +168,26 @@ export interface SplSendReceipt {
 }
 
 const TRANSFER_CHECKED = 12;
+const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, index) => byte === b[index]);
+}
+
+function encodeBase58(bytes: Uint8Array): string {
+  let value = 0n;
+  for (const byte of bytes) value = value * 256n + BigInt(byte);
+  let out = "";
+  while (value > 0n) {
+    out = BASE58_ALPHABET[Number(value % 58n)] + out;
+    value /= 58n;
+  }
+  for (const byte of bytes) {
+    if (byte !== 0) break;
+    out = "1" + out;
+  }
+  return out;
+}
 
 function transferAmount(data: Uint8Array): bigint | null {
   if (data.length < 10) return null;
@@ -188,6 +219,15 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   input.onStage?.("preparing");
 
   const { decimals, programId } = await fetchMintInfo(connection, mint);
+  const recipientAccount = await connection.getAccountInfo(recipient, "confirmed");
+  if (
+    recipientAccount &&
+    (recipientAccount.executable ||
+      recipientAccount.owner.equals(TOKEN_PROGRAM_ID) ||
+      recipientAccount.owner.equals(TOKEN_2022_PROGRAM_ID))
+  ) {
+    throw new SendFlowError("invalid_recipient", "The recipient is a token mint, token account, or program, not a wallet.");
+  }
   const amount = parseUiAmount(input.amount, decimals);
 
   const ownerAta = await getAssociatedTokenAddress(mint, owner, false, programId);
@@ -219,6 +259,9 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   input.onStage?.("signing");
   const signed = await signWithWallet(selection, transaction, CLUSTERS[cluster].chain);
   const signedTransaction = Transaction.from(signed);
+  if (!bytesEqual(signedTransaction.serializeMessage(), transaction.serializeMessage())) {
+    throw new SendFlowError("wallet_modified", "The wallet changed the transaction before signing; nothing was sent.");
+  }
   const expectedDestination = await getAssociatedTokenAddress(mint, recipient, false, programId);
   const transfers = signedTransaction.instructions.filter((ix) => ix.programId.equals(programId) && ix.data[0] === TRANSFER_CHECKED);
   const transfer = transfers.length === 1 ? transfers[0] : undefined;
@@ -227,11 +270,18 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   }
 
   input.onStage?.("submitting");
+  const ownerSignature = signedTransaction.signatures.find((entry) => entry.publicKey.equals(owner))?.signature;
+  if (!ownerSignature) throw new SendFlowError("wallet_rejected", "The wallet did not sign the transaction; nothing was sent.");
+  const localSignature = encodeBase58(ownerSignature);
   let signature: string;
   try {
     signature = await connection.sendRawTransaction(signed, { preflightCommitment: "confirmed" });
   } catch (error) {
-    throw new SendFlowError("submit_failed", rpcMessage(error));
+    if (error instanceof SendTransactionError) throw new SendFlowError("submit_failed", rpcMessage(error));
+    throw new SendFlowError(
+      "submit_unknown",
+      `The network did not answer, so the transfer may or may not have been sent. Check the explorer before retrying. Signature: ${localSignature}`
+    );
   }
 
   input.onStage?.("confirming");
