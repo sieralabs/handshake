@@ -7,6 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "e2e": "playwright test",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run server/test/*.test.ts && node --test tests/*.test.mjs"
@@ -21,6 +22,7 @@
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.52.0",
     "@types/node": "26.6.11",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
