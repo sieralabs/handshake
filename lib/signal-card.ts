@@ -57,8 +57,17 @@ function isActiveAuthority(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function permanentDelegateFromTokenInfo(tokenInfo: Record<string, unknown> | undefined, tokenProgram: string | undefined): string | null | undefined {
+function permanentDelegateFromTokenInfo(
+  tokenInfo: Record<string, unknown> | undefined,
+  mintExtensions: Record<string, unknown> | undefined,
+  tokenProgram: string | undefined
+): string | null | undefined {
   if (tokenProgram !== TOKEN_2022_PROGRAM_ID.toBase58()) return null;
+  const nested = mintExtensions?.permanent_delegate;
+  if (nested && typeof nested === 'object' && 'delegate' in nested) {
+    const delegate = (nested as Record<string, unknown>).delegate;
+    return typeof delegate === 'string' && delegate.trim() ? delegate : delegate === null ? null : undefined;
+  }
   if (typeof tokenInfo?.permanent_delegate === 'string' && tokenInfo.permanent_delegate.trim()) return tokenInfo.permanent_delegate;
   if (tokenInfo?.permanent_delegate === null) return null;
   const extensions = tokenInfo?.extensions;
@@ -516,7 +525,10 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const mintAuthority = normalizeHeliusAuthority(tokenInfo?.mint_authority);
       const freezeAuthority = normalizeHeliusAuthority(tokenInfo?.freeze_authority);
       const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
-      const permanentDelegate = permanentDelegateFromTokenInfo(tokenInfo, tokenProgram);
+      const mintExtensions = result.mint_extensions && typeof result.mint_extensions === 'object'
+        ? result.mint_extensions as Record<string, unknown>
+        : undefined;
+      const permanentDelegate = permanentDelegateFromTokenInfo(tokenInfo, mintExtensions, tokenProgram);
 
       let top10Share: number | undefined;
       if (largestRes.status === 'fulfilled' && rawSupply && rawSupply > 0) {

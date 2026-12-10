@@ -141,8 +141,14 @@ function permanentDelegateFromExtensions(info: Record<string, unknown>): string 
   if (!extension || typeof extension !== "object") return null;
   const state = (extension as Record<string, unknown>).state;
   const stateRecord = state && typeof state === "object" ? state as Record<string, unknown> : {};
-  const delegate = stateRecord.delegate ?? stateRecord.permanentDelegate ?? stateRecord.permanent_delegate ?? (extension as Record<string, unknown>).delegate;
-  return typeof delegate === "string" && delegate.trim() ? delegate : undefined;
+  const delegate = "delegate" in stateRecord
+    ? stateRecord.delegate
+    : "permanentDelegate" in stateRecord
+      ? stateRecord.permanentDelegate
+      : "permanent_delegate" in stateRecord
+        ? stateRecord.permanent_delegate
+        : (extension as Record<string, unknown>).delegate;
+  return typeof delegate === "string" && delegate.trim() ? delegate : delegate === null ? null : undefined;
 }
 
 export async function fetchMintInfo(connection: Connection, mint: PublicKey, commitment: Commitment = "confirmed"): Promise<MintInfo> {
