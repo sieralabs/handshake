@@ -838,9 +838,9 @@ export default function Home() {
                       <strong>{statusCopy.label}.</strong> Review before sending:
                     </p>
                     <ul>
-                      {(result?.riskReasons?.length
-                        ? result.riskReasons
-                        : [result?.status === 'Genuine' ? UNCONFIRMED_AUTHORITIES_REASON : statusCopy.text]
+                      {(result?.status === 'Genuine'
+                        ? [UNCONFIRMED_AUTHORITIES_REASON, ...(result.riskReasons ?? [])]
+                        : result?.riskReasons?.length ? result.riskReasons : [statusCopy.text]
                       ).map((reason) => (
                         <li key={reason}>{reason}</li>
                       ))}
