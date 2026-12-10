@@ -1,9 +1,27 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { PublicKey } from '@solana/web3.js';
+import { Connection, PublicKey } from '@solana/web3.js';
 import { buildSolanaPayTransferRequest } from '../lib/solana/pay';
 import { connectWallet, walletAddress, type WalletSelection, type WalletAccountLike } from '../lib/solana/wallet';
+import {
+  CLUSTERS,
+  SendFlowError,
+  executeSplSend,
+  explorerTxUrl,
+  parseRecipient,
+  reconcilePendingSend,
+  requiresRiskAcknowledgement,
+  UNCONFIRMED_AUTHORITIES_REASON,
+  MAINNET_ONLY_SIGNAL_REASON,
+  authoritiesConfirmedRevoked,
+  rpcUrlFor,
+  walletCanSign,
+  type PendingSend,
+  type SendStage,
+  type SolanaCluster,
+  type SplSendReceipt
+} from '../lib/solana/send-flow';
 import { handshakeService, type TokenVerificationResult, type VerificationStatus } from '../lib/handshake-service';
 
 const PRESETS = [
@@ -11,10 +29,71 @@ const PRESETS = [
   { label: 'wSOL', mint: 'So11111111111111111111111111111111111111112', caution: false },
   { label: 'JUP', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', caution: false },
   { label: 'BONK', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263', caution: false },
-  { label: 'Test Unverified', mint: '11111111111111111111111111111111', caution: true }
+  { label: 'Test Unverified', mint: '11111111111111111111111111111111', caution: true },
+  { label: 'Demo: known lookalike', mint: 'GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr', caution: true }
+] as const;
+
+const SEND_STAGE_COPY: Record<SendStage, string> = {
+  preparing: 'Checking mint and balance…',
+  signing: 'Approve the transfer in your wallet…',
+  submitting: 'Submitting to Solana…',
+  confirming: 'Waiting for on-chain confirmation…'
+};
+
+const PRICING = [
+  {
+    name: 'Explorer',
+    price: '$0',
+    period: 'free forever',
+    blurb: 'For individuals checking a token before a transfer.',
+    features: [
+      'Web Signal Card for any Solana mint',
+      'Wallet-signed SPL sends with risk gate',
+      'GET /api/signal/:mint, 30 requests per minute',
+      'CoinGecko × Solana evidence, live'
+    ],
+    cta: { label: 'Start inspecting', href: '#check' }
+  },
+  {
+    name: 'Pro',
+    price: '$49',
+    period: 'per month, billed monthly',
+    blurb: 'For wallets, bots, and merchants screening transfers in-app.',
+    features: [
+      'Everything in Explorer',
+      'Dedicated API key, 300 requests per minute',
+      '100,000 Signal Card lookups per month',
+      'Email support within 2 business days'
+    ],
+    cta: { label: 'Request Pro access', href: 'mailto:hello@sieralabs.com?subject=Handshake%20Pro' },
+    featured: true
+  },
+  {
+    name: 'Institutional',
+    price: '$499',
+    period: 'per month, billed monthly',
+    blurb: 'For exchanges, custodians, and payment rails with compliance needs.',
+    features: [
+      'Everything in Pro',
+      '1,500 requests per minute, 2,000,000 lookups per month',
+      'Custom lookalike registry entries',
+      'Priority support and integration review'
+    ],
+    cta: { label: 'Contact sales', href: 'mailto:hello@sieralabs.com?subject=Handshake%20Institutional' }
+  }
 ] as const;
 
 const RECENT_STORAGE_KEY = 'handshake.recent.mints.v1';
+const PENDING_SEND_STORAGE_KEY = 'handshake.pending.send.v1';
+
+function readPendingSend(): PendingSend | null {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(PENDING_SEND_STORAGE_KEY) ?? 'null') as PendingSend | null;
+    return parsed && typeof parsed.signature === 'string' && parsed.cluster in CLUSTERS ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 const FAQS = [
@@ -24,11 +103,11 @@ const FAQS = [
   },
   {
     q: 'Does Handshake create or sign a transaction?',
-    a: 'No. Every lookup is read-only. In Receive mode it can format a standard Solana Pay URI for an inspected mint, while your wallet keeps full control of every signature.'
+    a: 'Inspection is read-only. In Send mode Handshake builds an SPL transfer to the exact recipient you typed, and only your wallet can sign it; Handshake never holds keys. Caution or Unknown results require an explicit confirmation before the wallet is asked to sign. In Receive mode it formats a standard Solana Pay URI.'
   },
   {
     q: 'How are CoinGecko and Helius used?',
-    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, and 7-day price history. Helius provides on-chain mint/freeze authority status, supply, decimals, and top-10 holder concentration.'
+    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, 7-day price history, and on-chain holder distribution. Helius provides on-chain mint/freeze authority status, supply, decimals, and largest-account concentration. When neither returns holder data, the card says so.'
   },
   {
     q: 'What does Unknown mean?',
@@ -112,6 +191,14 @@ async function copyTextSafe(text: string): Promise<boolean> {
   }
 }
 
+function shareUrlFor(mintAddr: string): string {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('mint', mintAddr);
+  return url.toString();
+}
+
 export default function Home() {
   const [mode, setMode] = useState<'send' | 'receive'>('send');
   const [mint, setMint] = useState('');
@@ -130,8 +217,26 @@ export default function Home() {
   const requestIdRef = useRef(0);
   const mintRef = useRef('');
   const [verifiedMint, setVerifiedMint] = useState<string | null>(null);
+  const [recipient, setRecipient] = useState('');
+  const [cluster, setCluster] = useState<SolanaCluster>('mainnet-beta');
+  const [riskAckKey, setRiskAckKey] = useState<string | null>(null);
+  const [sendStage, setSendStage] = useState<SendStage | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<SplSendReceipt | null>(null);
+  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+  const [pendingNote, setPendingNote] = useState<string | null>(null);
+  const [checkingPending, setCheckingPending] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | undefined>(undefined);
+
+  function resetSend() {
+    setRiskAckKey(null);
+    setSendError(null);
+    setReceipt(null);
+  }
 
   function invalidateInspection() {
+    resetSend();
     requestIdRef.current += 1;
     setChecking(false);
     setResult(null);
@@ -150,6 +255,62 @@ export default function Home() {
       // Ignore storage errors.
     }
   }, []);
+
+  useEffect(() => {
+    setPendingSend(readPendingSend());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === PENDING_SEND_STORAGE_KEY) setPendingSend(readPendingSend());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  function storePendingSend(next: PendingSend | null) {
+    setPendingSend(next);
+    try {
+      if (next) window.localStorage.setItem(PENDING_SEND_STORAGE_KEY, JSON.stringify(next));
+      else window.localStorage.removeItem(PENDING_SEND_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors.
+    }
+  }
+
+  async function checkPendingSend() {
+    if (!pendingSend || checkingPending) return;
+    setCheckingPending(true);
+    setPendingNote(null);
+    try {
+      const outcome = await reconcilePendingSend(new Connection(rpcUrlFor(pendingSend.cluster), 'confirmed'), pendingSend);
+      if (outcome === 'pending') {
+        setPendingNote('The earlier transfer is still pending. Check again shortly.');
+        return;
+      }
+      storePendingSend(null);
+      setPendingNote(
+        outcome === 'confirmed'
+          ? 'The earlier transfer confirmed on-chain. Do not send it again.'
+          : outcome === 'failed'
+            ? 'The earlier transfer failed on-chain; nothing moved. You can send again.'
+            : 'No record of the earlier transfer was found and its blockhash has expired, so it can no longer land. Confirm on the explorer that your balance did not move before sending again.'
+      );
+    } catch {
+      setPendingNote('Could not reach the network to check the earlier transfer. Try again.');
+    } finally {
+      setCheckingPending(false);
+    }
+  }
+
+  useEffect(() => {
+    const shared = new URLSearchParams(window.location.search).get('mint')?.trim();
+    if (shared && isValidMintFormat(shared)) {
+      setMint(shared);
+      void runInspection(shared);
+    }
+    // Run once on mount for shared ?mint= links.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
   useEffect(() => {
     if (!wallet) return;
@@ -210,9 +371,9 @@ export default function Home() {
           ? 'state-unavailable'
           : '';
 
-  const normalizedAmount = amount.replace(/,/g, '').trim();
+  const normalizedAmount = amount.trim();
   const amountError = normalizedAmount && !/^\d+(?:\.\d+)?$/.test(normalizedAmount)
-    ? 'Enter a non-negative decimal amount, or leave it blank.'
+    ? 'Enter a non-negative amount using a dot for decimals and no commas, or leave it blank.'
     : null;
   const parsedAmount = Number(normalizedAmount);
   const estimatedUsd =
@@ -339,18 +500,87 @@ export default function Home() {
     }
   }
 
+  function showToast(message: string) {
+    window.clearTimeout(toastTimerRef.current);
+    setToast(message);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 4000);
+  }
+
   async function share() {
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'Handshake signal card', text: summaryText });
-        markCopied('share');
-        return;
-      }
-    } catch {
-      // Fall back to clipboard copy.
-    }
-    if (await copyTextSafe(summaryText)) {
+    if (!isValidMintFormat(activeMint)) return;
+    const url = shareUrlFor(activeMint);
+    if (await copyTextSafe(url)) {
       markCopied('share');
+      showToast(`Link copied: ${url}`);
+    } else {
+      showToast(`Copy unavailable. Share this link: ${url}`);
+    }
+  }
+
+  const recipientTrimmed = recipient.trim();
+  const recipientError = useMemo(() => {
+    if (!recipientTrimmed) return null;
+    try {
+      const key = parseRecipient(recipientTrimmed);
+      if (isValidMintFormat(mint) && key.toBase58() === mint.trim()) return 'The recipient is the token mint address, not a wallet.';
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Enter a valid Solana wallet address.';
+    }
+  }, [recipientTrimmed, mint]);
+  const inspectedForSend = hasSignal && !checking && Boolean(result);
+  const ackKey = inspectedForSend ? `${mint.trim()}|${result?.status ?? ''}|${result?.checkedAt ?? ''}` : null;
+  const riskAck = ackKey !== null && riskAckKey === ackKey;
+  const checkCodes = result?.checks?.map((check) => check.code) ?? [];
+  const needsAck = requiresRiskAcknowledgement(result?.status, checkCodes, cluster);
+  const ackReasons = [
+    ...(cluster !== 'mainnet-beta' ? [MAINNET_ONLY_SIGNAL_REASON] : []),
+    ...(result?.status === 'Genuine' && !authoritiesConfirmedRevoked(checkCodes) ? [UNCONFIRMED_AUTHORITIES_REASON] : []),
+    ...(result?.riskReasons ?? [])
+  ];
+  if (result?.status !== 'Genuine' && !result?.riskReasons?.length) ackReasons.push(statusCopy.text);
+  const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
+  const sendBlockers = [
+    pendingSend ? 'Check the earlier transfer below before sending again.' : null,
+    !wallet ? 'Connect a wallet.' : null,
+    wallet && !walletCanSign(wallet) ? 'The connected wallet cannot sign transactions.' : null,
+    !recipientTrimmed ? 'Enter a recipient address.' : recipientError,
+    !amountPositive ? 'Enter an amount greater than zero.' : null,
+    !inspectedForSend ? 'Inspect this mint first.' : null,
+    inspectedForSend && needsAck && !riskAck ? 'Confirm the warnings above to continue.' : null
+  ].filter((item): item is string => Boolean(item));
+  const sending = sendStage !== null;
+
+  async function send() {
+    if (!wallet || sendBlockers.length > 0 || sending) return;
+    const stored = readPendingSend();
+    if (stored) {
+      setPendingSend(stored);
+      return;
+    }
+    setSendError(null);
+    setReceipt(null);
+    setPendingNote(null);
+    try {
+      const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
+      const next = await executeSplSend({
+        connection,
+        selection: wallet,
+        cluster,
+        recipient: recipientTrimmed,
+        mint: mint.trim(),
+        amount: normalizedAmount,
+        onStage: setSendStage,
+        onPending: storePendingSend
+      });
+      setReceipt(next);
+    } catch (error) {
+      if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
+      setSendError(
+        error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
+      );
+    } finally {
+      setSendStage(null);
     }
   }
 
@@ -361,6 +591,7 @@ export default function Home() {
     setAmount('');
     setInputError(null);
     setCopiedKey(null);
+    setToast(null);
   }
 
   const state = checking
@@ -410,7 +641,7 @@ export default function Home() {
           </p>
           <div className="hero-trust-row">
             <span>
-              <i>✓</i> Read-only inspection
+              <i>✓</i> Inspect before you sign
             </span>
             <span>
               <i>✓</i> Zero private keys
@@ -450,13 +681,13 @@ export default function Home() {
         </aside>
       </section>
 
-      <section className="workspace" aria-label="Signal card workspace">
+      <section className="workspace" id="check" aria-label="Signal card workspace">
         <div className="section-intro">
           <div>
             <p className="section-label">01 / CHECK</p>
             <h2>Inspect a token before it moves.</h2>
           </div>
-          <p className="section-helper">One canonical mint. Three evidence lanes. No transaction is created.</p>
+          <p className="section-helper">One canonical mint. Three evidence lanes. Nothing is signed without your wallet.</p>
         </div>
 
         <div className="mode-bar">
@@ -508,7 +739,7 @@ export default function Home() {
               </div>
               <span className={`connection-state ${wallet ? 'is-connected' : ''}`}>
                 <span className="status-dot" />
-                {wallet ? 'Wallet connected' : 'Read-only mode'}
+                {wallet ? 'Wallet connected' : 'No wallet connected'}
               </span>
             </div>
 
@@ -595,12 +826,15 @@ export default function Home() {
 
             <div className="amount-row">
               <div>
-                <label htmlFor="amount">Transfer amount (optional)</label>
+                <label htmlFor="amount">{mode === 'send' ? 'Transfer amount' : 'Transfer amount (optional)'}</label>
                 <input
                   id="amount"
                   inputMode="decimal"
                   value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    resetSend();
+                  }}
                   placeholder="0.00"
                 />
                 {amountError && <p role="alert" className="input-error">{amountError}</p>}
@@ -620,6 +854,48 @@ export default function Home() {
               <span aria-hidden="true">→</span>
             </button>
 
+            {mode === 'send' && (
+              <div className="send-fields">
+                <label htmlFor="recipient">
+                  Recipient wallet address<span className="required">*</span>
+                </label>
+                <input
+                  id="recipient"
+                  value={recipient}
+                  onChange={(event) => {
+                    setRecipient(event.target.value);
+                    resetSend();
+                  }}
+                  placeholder="Paste the exact recipient address"
+                  autoComplete="off"
+                  spellCheck="false"
+                />
+                {recipientError && (
+                  <p role="alert" className="input-error">
+                    {recipientError}
+                  </p>
+                )}
+                <label htmlFor="cluster">Send on network</label>
+                <select
+                  id="cluster"
+                  value={cluster}
+                  onChange={(event) => {
+                    setCluster(event.target.value as SolanaCluster);
+                    resetSend();
+                  }}
+                >
+                  {(Object.keys(CLUSTERS) as SolanaCluster[]).map((key) => (
+                    <option key={key} value={key}>
+                      {CLUSTERS[key].label}
+                    </option>
+                  ))}
+                </select>
+                {cluster === 'devnet' && (
+                  <p className="field-hint">Signal Card evidence always comes from Solana mainnet; devnet mints usually show Unknown.</p>
+                )}
+              </div>
+            )}
+
             {mode === 'send' ? (
               <div className="context-panel">
                 <p className="context-panel-title">Pre-Sign Safety Checklist</p>
@@ -633,6 +909,85 @@ export default function Home() {
                     </li>
                   )}
                 </ul>
+
+                {inspectedForSend && needsAck && (
+                  <div className="risk-gate" role="group" aria-label="Risk confirmation">
+                    <p>
+                      <strong>{statusCopy.label}.</strong> Review before sending:
+                    </p>
+                    <ul>
+                      {ackReasons.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                    <label className="ack-row">
+                      <input type="checkbox" checked={riskAck} onChange={(event) => setRiskAckKey(event.target.checked ? ackKey : null)} />
+                      <span>I reviewed these warnings and still want to send this token.</span>
+                    </label>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="primary-button send-button"
+                  onClick={() => void send()}
+                  disabled={sendBlockers.length > 0 || sending}
+                >
+                  {sending ? SEND_STAGE_COPY[sendStage] : 'Sign and send transfer'}
+                  <span aria-hidden="true">→</span>
+                </button>
+                {!sending && sendBlockers.length > 0 && <p className="field-hint">{sendBlockers[0]}</p>}
+                {sendError && (
+                  <p role="alert" className="input-error">
+                    {sendError}
+                  </p>
+                )}
+                {pendingSend && (
+                  <div className="receipt" role="status" aria-label="Pending transfer">
+                    <p className="context-panel-title">Earlier transfer not yet confirmed</p>
+                    <p>
+                      {pendingSend.amountUi} {shorten(pendingSend.mint)} to <code>{pendingSend.recipient}</code> on{' '}
+                      {CLUSTERS[pendingSend.cluster].label}. Sending is paused until its outcome is known.
+                    </p>
+                    <dl>
+                      <dt>Signature</dt>
+                      <dd>
+                        <code>{pendingSend.signature}</code>
+                      </dd>
+                    </dl>
+                    <a href={explorerTxUrl(pendingSend.signature, pendingSend.cluster)} target="_blank" rel="noreferrer noopener">
+                      View on Solana Explorer ↗
+                    </a>
+                    <button type="button" className="mini-btn" onClick={() => void checkPendingSend()} disabled={checkingPending}>
+                      {checkingPending ? 'Checking…' : 'Check transfer status'}
+                    </button>
+                  </div>
+                )}
+                {pendingNote && <p className="field-hint" role="status">{pendingNote}</p>}
+                {receipt && (
+                  <div className="receipt" role="status" aria-label="Transfer receipt">
+                    <p className="context-panel-title">Transfer confirmed</p>
+                    <dl>
+                      <dt>Amount</dt>
+                      <dd>
+                        {receipt.amountUi} {receipt.mint === activeMint && result?.symbol ? result.symbol : shorten(receipt.mint)}
+                      </dd>
+                      <dt>Recipient</dt>
+                      <dd>
+                        <code>{receipt.recipient}</code>
+                      </dd>
+                      <dt>Network</dt>
+                      <dd>{CLUSTERS[receipt.cluster].label}</dd>
+                      <dt>Signature</dt>
+                      <dd>
+                        <code>{receipt.signature}</code>
+                      </dd>
+                    </dl>
+                    <a href={receipt.explorerUrl} target="_blank" rel="noreferrer noopener">
+                      View on Solana Explorer ↗
+                    </a>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="context-panel">
@@ -664,7 +1019,7 @@ export default function Home() {
 
             <p className="privacy">
               <i aria-hidden="true">i</i>
-              <span>Your mint is sent only to the verification endpoint. No private key ever leaves your device.</span>
+              <span>Your mint is sent only to the verification endpoint. Transfers are signed in your wallet; no private key ever leaves it.</span>
             </p>
           </div>
 
@@ -819,6 +1174,13 @@ export default function Home() {
                     <strong>{formatUsd(result?.market?.volume24hUsd)}</strong>
                   </div>
                 </div>
+                <p className="data-attribution">
+                  Market and holder data by{' '}
+                  <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+                    CoinGecko
+                  </a>
+                  ; on-chain evidence by Helius.
+                </p>
 
                 {sparklineGeometry && (
                   <div className="sparkline-box">
@@ -882,7 +1244,7 @@ export default function Home() {
                     <span>
                       Top-10 Holders{' '}
                       {typeof result?.onChain?.top10Share === 'number'
-                        ? `(${(result.onChain.top10Share * 100).toFixed(1)}%)`
+                        ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
                         : ''}
                     </span>
                     {typeof result?.onChain?.top10Share === 'number' ? (
@@ -893,7 +1255,7 @@ export default function Home() {
                         />
                       </div>
                     ) : (
-                      <strong>{result?.decimals !== undefined ? `${result.decimals} dec · ${formatCompact(result.supplyUi)}` : '—'}</strong>
+                      <strong className="holders-unavailable">Holder data unavailable</strong>
                     )}
                   </div>
                 </div>
@@ -954,7 +1316,7 @@ export default function Home() {
                     {copiedKey === 'summary' ? 'Copied ✓' : 'Copy summary'}
                   </button>
                   <button type="button" onClick={share}>
-                    {copiedKey === 'share' ? 'Shared ✓' : 'Share'}
+                    {copiedKey === 'share' ? 'Link copied ✓' : 'Share link'}
                   </button>
                   {result?.coingeckoUrl && (
                     <a href={result.coingeckoUrl} target="_blank" rel="noreferrer noopener">
@@ -965,6 +1327,11 @@ export default function Home() {
                     Clear signal
                   </button>
                 </div>
+                {toast && (
+                  <p className="toast" role="status">
+                    {toast}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -979,9 +1346,37 @@ export default function Home() {
         <small>Live token, market, and on-chain evidence returned directly from configured providers.</small>
       </section>
 
+      <section className="pricing-section" id="pricing" aria-labelledby="pricing-title">
+        <div className="faq-heading">
+          <p className="section-label">03 / PRICING</p>
+          <h2 id="pricing-title">Free to inspect. Paid for scale.</h2>
+          <p className="section-helper">Paid plans are early access and invoiced directly; contact us to start.</p>
+        </div>
+        <div className="pricing-grid">
+          {PRICING.map((tier) => (
+            <article key={tier.name} className={`pricing-card ${'featured' in tier && tier.featured ? 'featured' : ''}`}>
+              <h3>{tier.name}</h3>
+              <p className="pricing-price">
+                <strong>{tier.price}</strong>
+                <span>{tier.period}</span>
+              </p>
+              <p className="pricing-blurb">{tier.blurb}</p>
+              <ul>
+                {tier.features.map((feature) => (
+                  <li key={feature}>{feature}</li>
+                ))}
+              </ul>
+              <a className={'featured' in tier && tier.featured ? 'team-btn-primary' : 'team-btn-secondary'} href={tier.cta.href}>
+                {tier.cta.label}
+              </a>
+            </article>
+          ))}
+        </div>
+      </section>
+
       <section className="team-cta">
         <div>
-          <p className="card-kicker">03 / FOR TEAMS</p>
+          <p className="card-kicker">04 / FOR TEAMS</p>
           <h2>Build trust into every transfer.</h2>
           <p>Explore the open-source verification engine or contact us about wallet &amp; API integrations.</p>
         </div>
@@ -1002,7 +1397,7 @@ export default function Home() {
 
       <section className="faq-section" aria-labelledby="faq-title">
         <div className="faq-heading">
-          <p className="section-label">04 / FAQ</p>
+          <p className="section-label">05 / FAQ</p>
           <h2 id="faq-title">Questions before you inspect</h2>
         </div>
         <div className="faq-list">

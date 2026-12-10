@@ -111,5 +111,6 @@ describe('Signal Card', () => {
     expect(card.status).toBe('caution');
     expect(card.score).toBeNull();
     expect(card.checks.some((check) => check.code === 'KNOWN_LOOKALIKE')).toBe(true);
+    expect(card.reasons[0]).toBe('This mint is a known lookalike for TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb.');
   });
 });

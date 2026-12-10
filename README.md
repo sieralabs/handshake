@@ -2,9 +2,9 @@
 
 Handshake is a Solana transfer safety layer. It gives a sender a short, readable signal before they act: connect a compatible wallet, inspect an address, and pause when a token or mint does not match the identity they expected.
 
-The current branch contains the production Signal Card UI, Wallet Standard connection boundary, server-side CoinGecko and Helius adapters, exact lookalike registry checks, authority-aware scoring, holder concentration evidence, input validation, and security tests. The current flow is deliberately read-only: it verifies a mint and prepares a Solana Pay receive URI, but it does not build, sign, submit, or confirm an SPL send transaction.
+The current branch contains the production Signal Card UI, Wallet Standard connection boundary, server-side CoinGecko and Helius adapters, exact lookalike registry checks, authority-aware scoring, holder concentration evidence, input validation, and security tests. It also contains a safe SPL send flow: the sender connects a Wallet Standard wallet, enters a recipient, mint, and amount, inspects the mint's Signal Card, explicitly confirms any non-Genuine warning, signs in the wallet, and receives an on-chain-confirmed receipt with the signature and a Solana Explorer link.
 
-> **Submission status:** not submitted. This branch is documentation and submission-readiness work only. Do not describe the project as submitted until a human has completed and confirmed the submission.
+> **Submission status:** not submitted. Do not describe the project as submitted until a human has completed and confirmed the submission.
 
 ## Positioning
 
@@ -24,39 +24,53 @@ Solana transfers are fast and irreversible enough that a mistaken copy-paste can
 
 ## Current product surface
 
-Available on `work/handshake` today:
-
-- English-only Signal Card UI.
-- Send/receive workspace with address, amount, and currency fields.
-- Wallet Standard discovery and explicit user-requested wallet connection.
+- English-only Signal Card UI with a `?mint=` deep link and a **Share link** action that copies the URL and confirms with a visible toast.
 - A signal-card state model: `NotConfigured`, `Genuine`, `Caution`, `LookalikeRisk`, and `Unknown`.
-- A server-side CoinGecko adapter for balances, transfers, token metadata, pools, fiat prices, and historical market charts.
-- A server-side Helius adapter for enhanced native SOL transaction history.
-- Solana SPL transfer construction, Solana Pay payload construction, HTTPS-only action links, and signature confirmation helpers.
-- Security helpers for canonical addresses, exact mint matching, token-program checks, revoked mint authority, stable API errors, and recursive secret redaction.
+- Authority-aware scoring: an active mint authority and an active freeze authority each subtract 30 points and force `Caution`. USDC therefore returns a score below 100 with both authorities named in its reasons.
+- Top-10 holder concentration from Helius largest token accounts, falling back to the CoinGecko on-chain holders distribution. When neither returns data, the card shows **Holder data unavailable**.
+- Exact lookalike registry matching. The **Demo: known lookalike** preset loads the documented public lookalike mint `GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr` (an impersonation of `noafKhcTKGZdBFsbWNp77Wtvr9LKkJnJddBmuurH7MT`, see [`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md)); it is a labelled demo path, not a recommendation.
+- Safe SPL send (`lib/solana/send-flow.ts`), described below.
+- `GET /api/health`, a provider-independent liveness probe returning `{status, service, version, timestamp}`.
+- Pricing section with Explorer, Pro, and Institutional tiers.
 
-The browser `handshakeService` is intentionally a safe seam. It displays only provider-backed evidence, keeps active mint/freeze authority risk separate from identity mismatch, and never calls a wallet signing method. A real send flow is intentionally out of scope until recipient validation, exact amount conversion, transaction preview, wallet signing, blockhash confirmation, and failure-state tests are complete.
+### Safe send flow
+
+1. Connect a Wallet Standard wallet (or a Phantom/Solflare-style injected provider) that supports `solana:signTransaction`.
+2. Enter the mint, amount, and the exact recipient wallet address. The recipient must be a canonical, on-curve Base58 address; it is never substituted, normalized, or replaced.
+3. Inspect the mint. Any result other than `Genuine` with both mint and freeze authority confirmed revoked, and any send on devnet (Signal Cards describe mainnet), shows its reasons and requires the sender to tick **I reviewed these warnings and still want to send this token.** Warnings never hard-block the send.
+4. Handshake reads the mint on the selected cluster (devnet or mainnet), supports SPL Token and Token-2022 (mints with scaled or interest-bearing display amounts are refused), rejects recipients that are token mints, token accounts, or programs, checks the sender balance, converts the amount to base units with integer math, and builds an idempotent recipient ATA instruction plus `TransferChecked` with `lib/solana/transfer.ts`.
+5. The wallet signs. Before submitting, Handshake verifies the signed transaction message is byte-for-byte the one it built (no added, removed, or changed instructions) and carries the sender's signature.
+6. The transaction is submitted, polled until confirmed (if the outcome is unknown, the signature is saved in the browser and sending stays paused until **Check transfer status** reports it confirmed, failed, or expired), and a receipt shows amount, recipient, network, signature, and the Solana Explorer link.
+
+Signal Card evidence always comes from mainnet providers, so a devnet-only mint shows `Unknown` and goes through the confirmation step. Nothing sensitive is logged; private keys never enter the application.
+
+## Screenshots
+
+Captured from a local production build (`npm run build && npm run start`) of this branch without provider credentials, so provider checks show as not configured. The send receipt is a real devnet transfer.
+
+| Known lookalike caution | Real devnet SPL send receipt | Pricing |
+| --- | --- | --- |
+| ![Known lookalike caution](docs/screenshots/lookalike-caution.png) | ![Devnet send receipt](docs/screenshots/devnet-send-receipt.png) | ![Pricing tiers](docs/screenshots/pricing.png) |
 
 ## Business model
 
-The product path is designed around a free trust signal and paid distribution:
+| Tier | Price | Includes |
+| --- | --- | --- |
+| Explorer | $0, free forever | Web Signal Card, wallet-signed SPL sends with the risk gate, `GET /api/signal/:mint` at 30 requests per minute. |
+| Pro | $49 per month, billed monthly | Dedicated API key, 300 requests per minute, 100,000 lookups per month, email support. |
+| Institutional | $499 per month, billed monthly | 1,500 requests per minute, 2,000,000 lookups per month, custom lookalike registry entries, priority support. |
 
-- **Free Signal Card:** one-off address checks and a readable genuine/lookalike/unknown result for individual users. The current UI renders provider-backed evidence when the server credentials are configured.
-- **Pro community:** saved checks, shared moderation workflows, team history, and higher provider limits for token communities and support teams. This is planned, not implemented.
-- **API and widget:** a paid verification API and embeddable card for wallets, explorers, payment pages, and token launch surfaces. The current server adapters are foundations, not a public billing product.
-- **Enterprise:** volume limits, audit exports, support, policy controls, and private deployment options. This is planned, not implemented.
-
-No pricing, customer count, revenue, or production SLA is claimed by this repository.
+Only the Explorer tier is implemented in this repository (including the per-client rate limit). Paid tiers are early access, invoiced directly; API keys, usage metering, and billing are not implemented. No customer count, revenue, or production SLA is claimed.
 
 ## Short submission answers
 
 ### How did you use CoinGecko?
 
-We use CoinGecko through a server-side adapter for token identity, USD price, 24-hour change, market cap, volume, pools, and seven-day market history. Requests validate the mint before network access, apply the configured demo or pro API-key header, enforce a timeout, and map upstream failures to stable errors. The browser renders the resulting evidence through the Signal Card endpoint with explicit CoinGecko attribution.
+We use CoinGecko through a server-side adapter for token identity, USD price, 24-hour change, market cap, volume, pools, seven-day market history, and the on-chain token info holders distribution (`/onchain/networks/solana/tokens/{mint}/info`, used as the top-10 concentration fallback). Requests validate the mint before network access, apply the configured demo or pro API-key header, enforce a timeout, and map upstream failures to stable errors. The browser renders the resulting evidence through the Signal Card endpoint with explicit CoinGecko attribution.
 
 ### How did you use Solana?
 
-We use Solana for Wallet Standard discovery and explicit wallet connection, canonical public-key validation, Helius asset and authority evidence, ranked top-10 holder concentration, exact lookalike matching, Solana Pay request payloads, and read-only signal scoring. Active mint/freeze authorities reduce the safety score and force `Caution`; a known registry match produces `LookalikeRisk`. The current page does not submit or sign a transaction, and private keys never enter the application.
+We use Solana for Wallet Standard discovery and explicit wallet connection, canonical public-key validation, Helius asset and authority evidence, ranked top-10 holder concentration, exact lookalike matching, Solana Pay request payloads, and signal scoring. Active mint/freeze authorities reduce the safety score and force `Caution`; a known registry match produces `LookalikeRisk`. The send flow builds an SPL `TransferChecked` transaction (SPL Token or Token-2022) to the exact recipient, has the connected wallet sign it, submits it over JSON-RPC, and confirms the signature on-chain. Private keys never enter the application.
 
 ## Local setup
 
@@ -77,7 +91,10 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+npm run e2e
 ```
+
+`npm run e2e` runs Playwright against the production build on port 3101 (run `npx playwright install chromium` once). E2E tests use local fixtures and a mocked wallet and RPC; they never call CoinGecko, Helius, or a Solana cluster. CI runs them on Node 22.
 
 For a production-shaped local check, run the commands above before `npm run start`. VPS release and rollback guidance remains in [`docs/deployment.md`](docs/deployment.md).
 
@@ -97,43 +114,35 @@ For a production-shaped local check, run the commands above before `npm run star
 | `SIGNAL_RATE_LIMIT_PER_MINUTE` | No | Maximum signal lookups per client per minute; defaults to 30. |
 | `PORT` | No | Production HTTP port; defaults to the framework standard. |
 
-`SOLANA_RPC_URL`, `SOLANA_NETWORK`, and `SOLANA_PROGRAM_ID` are not read by the current client. Do not claim that they configure the current wallet or transfer flow. Solana helpers receive their `Connection` and network details from their caller.
+| `NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL` | No | Browser RPC for devnet sends; defaults to `https://api.devnet.solana.com`. Public: never include an API key. |
+| `NEXT_PUBLIC_SOLANA_MAINNET_RPC_URL` | No | Browser RPC for mainnet sends; defaults to `https://api.mainnet-beta.solana.com`. Public: never include an API key. |
+
+`SOLANA_RPC_URL`, `SOLANA_NETWORK`, and `SOLANA_PROGRAM_ID` are not read by the current client.
 
 ## Attribution and safety notes
 
-Handshake is distributed under the [MIT License](LICENSE). CoinGecko and Helius are upstream services used through server-side adapters; follow their current attribution and API terms when the adapters are exposed in a deployed product. Solana libraries are listed in `package.json`.
+Handshake is distributed under the [MIT License](LICENSE). Market and holder data provided by [CoinGecko](https://www.coingecko.com/en/api); the Signal Card shows a CoinGecko attribution next to that data. On-chain mint evidence is provided by [Helius](https://www.helius.dev/). Both are used through server-side adapters under their API terms. Solana libraries are listed in `package.json`.
 
 Do not put secrets, private keys, seed phrases, or wallet signing material in the repository, screenshots, logs, or demo recording. Wallet authorization and signing must remain user-controlled.
-
-## Screenshot and GIF checklist
-
-Before submission, capture the actual build rather than a design mockup:
-
-- [ ] Hero view with the `handshake` mark, safety message, and no wallet address or secret visible.
-- [ ] English view showing the address field, amount input, read-only estimated USD value, and `NotConfigured` state when no provider is connected.
-- [ ] English view showing the safety copy and read-only transfer boundary.
-- [ ] Wallet connection attempt with a test wallet or the explicit unavailable-wallet message; never show a real balance or personal address.
-- [ ] Capture one mainnet genuine result and the public lookalike result from [`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md). Use the documented public mints rather than devnet data with the default providers.
-- [ ] A short GIF under three minutes that follows the demo script below. Remove browser extensions, API keys, cookies, and unrelated tabs from the recording.
-- [ ] Add final image/GIF paths and source commit to the submission record. Do not claim provider evidence that was not shown in the recording.
 
 ## Demo script (maximum three minutes)
 
 1. **0:00–0:20 — Problem.** Say that a familiar token name or logo is not proof of the mint address. Handshake adds a review checkpoint before a transfer.
 2. **0:20–0:50 — Product.** Show the English home view. Point out the send/receive control and the safety note.
 3. **0:50–1:20 — Wallet boundary.** Click `Connect wallet`. Show either the connected Wallet Standard account in a sanitized environment or the clear unavailable-wallet state. Explain that the app requests connection only after the user clicks.
-4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. Show the live provider-backed genuine, authority caution, or known-lookalike state. Explain that the Send tab is a read-only verification boundary and does not sign or submit a transaction.
+4. **1:20–2:00 — Signal flow.** Paste a test address and click `Check address`. Show the live provider-backed genuine, authority caution, or known-lookalike state. Then enter a recipient, confirm the warning, sign in the wallet, and show the receipt and Explorer link.
 5. **2:00–2:35 — Engineering proof.** Briefly show the server adapter boundary, exact-address/token-program checks, timeout/error mapping, and tests. Do not open `.env` or print credentials.
 6. **2:35–3:00 — Close.** State the free Signal Card path and the planned Pro community, API/widget, and enterprise paths. Say that the shown build is a readiness candidate and that submission has not been sent.
 
 ## E2E readiness checklist
 
 - [ ] Run `npm ci` from a clean checkout.
-- [ ] Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build`.
+- [ ] Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run e2e`.
 - [ ] Start the app and verify the home view loads without provider credentials.
 - [ ] Verify the English UI and send/receive tabs.
 - [ ] Verify empty address does not start a check.
 - [ ] Verify a non-empty address reaches `Unknown` without creating a transaction when the provider is unavailable.
+- [ ] Verify a non-Genuine result requires the explicit confirmation before the wallet is asked to sign.
 - [ ] Verify wallet connection handles a compatible wallet, no wallet, and connection failure without exposing secrets.
 - [ ] Verify server adapters reject malformed addresses and map rate limits/timeouts to stable errors with mocked fetches.
 - [ ] Verify genuine and poisoned-lookalike fixtures, including exact mint, trusted program, and revoked authority requirements.

@@ -71,7 +71,11 @@ function errorFrom(source: ProviderError['source'], error: unknown): ProviderErr
 }
 
 export class ProviderFailure extends Error {
-  constructor(public readonly code: ProviderError['code'], message: string) {
+  constructor(
+    public readonly code: ProviderError['code'],
+    message: string,
+    public readonly holders?: ReturnType<typeof parseCoinGeckoHolders>
+  ) {
     super(message);
     this.name = 'ProviderFailure';
   }
@@ -91,6 +95,23 @@ function normalizedMarketVolume(data: Record<string, unknown>): number | undefin
   const marketData = data.market_data as { total_volume?: Record<string, unknown> } | undefined;
   const nested = marketData?.total_volume?.usd;
   return typeof nested === 'number' && Number.isFinite(nested) ? nested : undefined;
+}
+
+function finiteShare(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
+}
+
+/** Top-10 holder share of supply: Helius largest accounts first, CoinGecko on-chain holders second. */
+export function resolveTop10Share(
+  onchain: SignalEvidence[],
+  market: SignalEvidence[]
+): { share: number; source: 'helius' | 'coingecko' } | undefined {
+  const helius = finiteShare(onchain.find((entry) => entry.source === 'helius')?.data.top10Share);
+  if (helius !== undefined) return { share: helius, source: 'helius' };
+  const holders = market.find((entry) => entry.source === 'coingecko')?.data.holders as Record<string, unknown> | undefined;
+  const coingecko = finiteShare(holders?.top10Share);
+  if (coingecko !== undefined) return { share: coingecko, source: 'coingecko' };
+  return undefined;
 }
 
 function buildStructuredChecks(
@@ -176,19 +197,6 @@ function buildStructuredChecks(
         source: 'helius'
       });
     }
-    if (typeof oc.top10Share === 'number' && Number.isFinite(oc.top10Share)) {
-      const pct = (oc.top10Share * 100).toFixed(1);
-      checks.push({
-        code: oc.top10Share > 0.5 ? 'CONCENTRATED_HOLDERS' : 'DISTRIBUTED_HOLDERS',
-        label: `Top-10 holders control ${pct}%`,
-        detail:
-          oc.top10Share > 0.5
-            ? 'Over half of observed supply is concentrated in the top 10 accounts.'
-            : 'Observed largest-account distribution is below 50%.',
-        severity: oc.top10Share > 0.5 ? 'warning' : 'positive',
-        source: 'helius'
-      });
-    }
     if (!('mintAuthority' in oc) && !('freezeAuthority' in oc)) {
       checks.push({
         code: 'ONCHAIN_METADATA',
@@ -198,6 +206,29 @@ function buildStructuredChecks(
         source: 'helius'
       });
     }
+  }
+
+  const holders = resolveTop10Share(onchain, market);
+  if (holders) {
+    const pct = (holders.share * 100).toFixed(1);
+    const concentrated = holders.share > 0.5;
+    checks.push({
+      code: concentrated ? 'CONCENTRATED_HOLDERS' : 'DISTRIBUTED_HOLDERS',
+      label: `Top-10 holders control ${pct}%`,
+      detail: concentrated
+        ? 'Over half of supply is concentrated in the top 10 holders.'
+        : 'Top-10 holder share of supply is below 50%.',
+      severity: concentrated ? 'warning' : 'positive',
+      source: holders.source
+    });
+  } else if (oc || marketPayload) {
+    checks.push({
+      code: 'HOLDERS_UNAVAILABLE',
+      label: 'Holder data unavailable',
+      detail: 'No provider returned top-10 holder concentration for this mint.',
+      severity: 'neutral',
+      source: 'handshake'
+    });
   }
 
   for (const err of errors) {
@@ -225,6 +256,7 @@ export async function buildSignalCard(
 
   if (coinGecko.status === 'fulfilled') payloads.push({ source: 'coingecko', value: coinGecko.value });
   else errors.push(errorFrom('coingecko', coinGecko.reason));
+  const partialHolders = coinGecko.status === 'rejected' && coinGecko.reason instanceof ProviderFailure ? coinGecko.reason.holders : undefined;
   if (helius.status === 'fulfilled') payloads.push({ source: 'helius', value: helius.value });
   else errors.push(errorFrom('helius', helius.reason));
 
@@ -256,6 +288,7 @@ export async function buildSignalCard(
   const sources = payloads.map(({ source }) => source);
   const hasMarket = market.some((entry) => normalizedMarketPrice(entry.data) !== undefined);
   const hasOnchain = onchain.length > 0;
+  if (partialHolders) market.push({ source: 'coingecko', kind: 'market', data: { holders: partialHolders } });
   const checks = buildStructuredChecks(token, market, onchain, errors);
 
   const activeMintAuthority = onchain.some((entry) => isActiveAuthority(entry.data.mintAuthority));
@@ -279,16 +312,19 @@ export async function buildSignalCard(
             ? 'verified'
             : 'caution';
 
+  const riskReasons = [
+    ...(activeMintAuthority ? ['Mint authority is active.'] : []),
+    ...(activeFreezeAuthority ? ['Freeze authority is active.'] : []),
+    ...(lookalike?.match ? [`This mint is a known lookalike for ${lookalike.match.canonicalMint}.`] : [])
+  ];
   const reasons = errors.length
-    ? errors.map((error) => `${error.source}: ${error.message}`)
+    ? [...riskReasons, ...errors.map((error) => `${error.source}: ${error.message}`)]
     : evidenceCount === 0
-      ? ['No provider evidence was returned.']
+      ? [...riskReasons, 'No provider evidence was returned.']
       : [
           hasOnchain ? 'On-chain metadata was returned by Helius.' : 'No on-chain evidence was returned.',
           hasMarket ? 'Market data was returned by CoinGecko.' : 'No market evidence was returned.',
-          ...(activeMintAuthority ? ['Mint authority is active.'] : []),
-          ...(activeFreezeAuthority ? ['Freeze authority is active.'] : []),
-          ...(lookalike?.match ? [`This mint is a known lookalike for ${lookalike.match.canonicalMint}.`] : [])
+          ...riskReasons
         ];
 
   return {
@@ -323,6 +359,21 @@ async function fetchJson(url: string, init?: RequestInit): Promise<Record<string
   return body as Record<string, unknown>;
 }
 
+/** Parse CoinGecko on-chain token info holders (`distribution_percentage.top_10` is a percent string). */
+export function parseCoinGeckoHolders(body: Record<string, unknown>): { top10Share: number; holderCount?: number; lastUpdated?: string } | undefined {
+  const attributes = (body.data as Record<string, unknown> | undefined)?.attributes as Record<string, unknown> | undefined;
+  const holders = attributes?.holders as Record<string, unknown> | undefined;
+  const distribution = holders?.distribution_percentage as Record<string, unknown> | undefined;
+  const raw = distribution?.top_10;
+  const percent = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : typeof raw === 'number' ? raw : NaN;
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) return undefined;
+  return {
+    top10Share: percent / 100,
+    holderCount: typeof holders?.count === 'number' ? holders.count : undefined,
+    lastUpdated: typeof holders?.last_updated === 'string' ? holders.last_updated : undefined
+  };
+}
+
 export function createDefaultSignalProviders(mint: string): SignalProviders {
   return {
     async lookalike() {
@@ -335,12 +386,18 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const plan = process.env.COINGECKO_API_PLAN ?? 'demo';
       const header = plan === 'pro' ? 'x-cg-pro-api-key' : 'x-cg-demo-api-key';
 
-      const [coinRes, chartRes] = await Promise.allSettled([
+      const [coinRes, chartRes, holdersRes] = await Promise.allSettled([
         fetchJson(`${baseUrl}/coins/solana/contract/${mint}`, { headers: { [header]: apiKey } }),
-        fetchJson(`${baseUrl}/coins/solana/contract/${mint}/market_chart?vs_currency=usd&days=7`, { headers: { [header]: apiKey } })
+        fetchJson(`${baseUrl}/coins/solana/contract/${mint}/market_chart?vs_currency=usd&days=7`, { headers: { [header]: apiKey } }),
+        fetchJson(`${baseUrl}/onchain/networks/solana/tokens/${mint}/info`, { headers: { [header]: apiKey } })
       ]);
 
-      if (coinRes.status === 'rejected') throw coinRes.reason;
+      if (coinRes.status === 'rejected') {
+        const holders = holdersRes.status === 'fulfilled' ? parseCoinGeckoHolders(holdersRes.value) : undefined;
+        if (!holders) throw coinRes.reason;
+        const failure = errorFrom('coingecko', coinRes.reason);
+        throw new ProviderFailure(failure.code, failure.message, holders);
+      }
       const body = coinRes.value;
       const md = body.market_data as Record<string, unknown> | undefined;
       const currentPrice = (md?.current_price as Record<string, number> | undefined)?.usd;
@@ -374,6 +431,7 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
             total_volume: totalVolume !== undefined ? { usd: totalVolume } : undefined
           },
           sparkline,
+          holders: holdersRes.status === 'fulfilled' ? parseCoinGeckoHolders(holdersRes.value) : undefined,
           last_updated: body.last_updated
         }
       };
