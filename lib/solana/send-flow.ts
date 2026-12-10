@@ -22,9 +22,12 @@ export function explorerTxUrl(signature: string, cluster: SolanaCluster): string
   return cluster === "mainnet-beta" ? base : `${base}?cluster=${cluster}`;
 }
 
-/** Signal statuses other than Genuine require an explicit user acknowledgement before signing. */
-export function requiresRiskAcknowledgement(status: string | null | undefined): boolean {
-  return status !== "Genuine";
+export const UNCONFIRMED_AUTHORITIES_REASON = "Mint and freeze authority status could not be confirmed from on-chain evidence.";
+
+/** Anything short of Genuine with both authorities confirmed revoked requires an explicit acknowledgement before signing. */
+export function requiresRiskAcknowledgement(status: string | null | undefined, checkCodes: readonly string[] = []): boolean {
+  if (status !== "Genuine") return true;
+  return !checkCodes.includes("REVOKED_MINT_AUTHORITY") || !checkCodes.includes("REVOKED_FREEZE_AUTHORITY");
 }
 
 /** Parse a canonical base58 wallet address exactly as typed; never normalizes or substitutes. */

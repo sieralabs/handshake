@@ -10,6 +10,7 @@ import {
   executeSplSend,
   parseRecipient,
   requiresRiskAcknowledgement,
+  UNCONFIRMED_AUTHORITIES_REASON,
   rpcUrlFor,
   walletCanSign,
   type SendStage,
@@ -468,7 +469,7 @@ export default function Home() {
   const inspectedForSend = hasSignal && !checking && Boolean(result);
   const ackKey = inspectedForSend ? `${mint.trim()}|${result?.status ?? ''}|${result?.checkedAt ?? ''}` : null;
   const riskAck = ackKey !== null && riskAckKey === ackKey;
-  const needsAck = requiresRiskAcknowledgement(result?.status);
+  const needsAck = requiresRiskAcknowledgement(result?.status, result?.checks?.map((check) => check.code));
   const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
   const sendBlockers = [
     !wallet ? 'Connect a wallet.' : null,
@@ -837,7 +838,10 @@ export default function Home() {
                       <strong>{statusCopy.label}.</strong> Review before sending:
                     </p>
                     <ul>
-                      {(result?.riskReasons?.length ? result.riskReasons : [statusCopy.text]).map((reason) => (
+                      {(result?.riskReasons?.length
+                        ? result.riskReasons
+                        : [result?.status === 'Genuine' ? UNCONFIRMED_AUTHORITIES_REASON : statusCopy.text]
+                      ).map((reason) => (
                         <li key={reason}>{reason}</li>
                       ))}
                     </ul>

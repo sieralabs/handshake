@@ -37,7 +37,7 @@ Solana transfers are fast and irreversible enough that a mistaken copy-paste can
 
 1. Connect a Wallet Standard wallet (or a Phantom/Solflare-style injected provider) that supports `solana:signTransaction`.
 2. Enter the mint, amount, and the exact recipient wallet address. The recipient must be a canonical, on-curve Base58 address; it is never substituted, normalized, or replaced.
-3. Inspect the mint. Any result other than `Genuine` shows its reasons and requires the sender to tick **I reviewed these warnings and still want to send this token.** Warnings never hard-block the send.
+3. Inspect the mint. Any result other than `Genuine` with both mint and freeze authority confirmed revoked shows its reasons and requires the sender to tick **I reviewed these warnings and still want to send this token.** Warnings never hard-block the send.
 4. Handshake reads the mint on the selected cluster (devnet or mainnet), supports SPL Token and Token-2022 (mints with scaled or interest-bearing display amounts are refused), rejects recipients that are token mints, token accounts, or programs, checks the sender balance, converts the amount to base units with integer math, and builds an idempotent recipient ATA instruction plus `TransferChecked` with `lib/solana/transfer.ts`.
 5. The wallet signs. Before submitting, Handshake verifies the signed transaction message is byte-for-byte the one it built (no added, removed, or changed instructions) and carries the sender's signature.
 6. The transaction is submitted, polled until confirmed (if the RPC does not answer, the signature is shown so you can check the explorer before retrying), and a receipt shows amount, recipient, network, signature, and the Solana Explorer link.

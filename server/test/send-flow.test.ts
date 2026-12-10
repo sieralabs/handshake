@@ -77,9 +77,12 @@ describe('send flow helpers', () => {
   });
 
   it('requires acknowledgement for every non-genuine status', () => {
-    expect(requiresRiskAcknowledgement('Genuine')).toBe(false);
+    const revoked = ['REVOKED_MINT_AUTHORITY', 'REVOKED_FREEZE_AUTHORITY'];
+    expect(requiresRiskAcknowledgement('Genuine', revoked)).toBe(false);
+    expect(requiresRiskAcknowledgement('Genuine')).toBe(true);
+    expect(requiresRiskAcknowledgement('Genuine', ['REVOKED_MINT_AUTHORITY'])).toBe(true);
     for (const status of ['Caution', 'LookalikeRisk', 'Unknown', undefined]) {
-      expect(requiresRiskAcknowledgement(status)).toBe(true);
+      expect(requiresRiskAcknowledgement(status, revoked)).toBe(true);
     }
   });
 
