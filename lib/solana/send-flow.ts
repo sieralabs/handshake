@@ -1,5 +1,5 @@
 import { Connection, PublicKey, SendTransactionError, SystemProgram, Transaction, type Commitment } from "@solana/web3.js";
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress, getPermanentDelegate, unpackMint } from "@solana/spl-token";
 import { buildSplTransferTransaction, MAX_U64 } from "./transfer";
 import { confirmSignature, TransactionFailedError } from "./confirmation";
 import type { WalletAccountLike, WalletSelection } from "./wallet";
@@ -174,7 +174,18 @@ export async function fetchMintInfo(connection: Connection, mint: PublicKey, com
       "This token uses a scaled or interest-bearing display amount, which Handshake does not support for sends yet."
     );
   }
-  const permanentDelegate = programId.equals(TOKEN_2022_PROGRAM_ID) ? permanentDelegateFromExtensions(info) : null;
+  let permanentDelegate = programId.equals(TOKEN_2022_PROGRAM_ID) ? permanentDelegateFromExtensions(info) : null;
+  if (programId.equals(TOKEN_2022_PROGRAM_ID) && permanentDelegate === undefined) {
+    const rawAccount = await connection.getAccountInfo(mint, commitment);
+    if (rawAccount) {
+      try {
+        const decoded = unpackMint(mint, rawAccount, TOKEN_2022_PROGRAM_ID);
+        permanentDelegate = getPermanentDelegate(decoded)?.delegate.toBase58() ?? null;
+      } catch {
+        permanentDelegate = undefined;
+      }
+    }
+  }
   return { decimals, programId, permanentDelegate };
 }
 

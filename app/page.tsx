@@ -571,16 +571,20 @@ export default function Home() {
     setSendError(null);
     setReceipt(null);
     setPendingNote(null);
+    setSendStage('preparing');
     try {
       const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
       try {
         const selectedMint = await fetchMintInfo(connection, new PublicKey(mint.trim()));
         if (selectedMint.permanentDelegate && !selectedRpcRiskAck) {
           setSelectedRpcWarning('The selected network reports a permanent delegate that can transfer or burn holder tokens.');
+          setSendStage(null);
           return;
         }
-      } catch {
-        // executeSplSend performs the authoritative preflight and reports any selected-RPC failure.
+      } catch (error) {
+        setSendStage(null);
+        setSendError(error instanceof Error ? error.message : 'The selected network could not verify this mint. Nothing was sent.');
+        return;
       }
       const next = await executeSplSend({
         connection,
@@ -947,7 +951,7 @@ export default function Home() {
                         onChange={(event) => {
                           const nextAck = event.target.checked;
                           setRiskAckKey(nextAck ? ackKey : null);
-                          setSelectedRpcRiskAckKey(nextAck ? selectedRpcRiskKey : null);
+                          setSelectedRpcRiskAckKey(nextAck && selectedRpcWarning ? selectedRpcRiskKey : null);
                         }}
                       />
                       <span>I reviewed these warnings and still want to send this token.</span>
