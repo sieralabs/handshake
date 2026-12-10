@@ -1,7 +1,7 @@
-import { Connection, PublicKey, SendTransactionError, Transaction, type Commitment } from "@solana/web3.js";
+import { Connection, PublicKey, SendTransactionError, SystemProgram, Transaction, type Commitment } from "@solana/web3.js";
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from "@solana/spl-token";
 import { buildSplTransferTransaction, MAX_U64 } from "./transfer";
-import { confirmSignature } from "./confirmation";
+import { confirmSignature, TransactionFailedError } from "./confirmation";
 import type { WalletAccountLike, WalletSelection } from "./wallet";
 
 export type SolanaCluster = "devnet" | "mainnet-beta";
@@ -220,13 +220,8 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
 
   const { decimals, programId } = await fetchMintInfo(connection, mint);
   const recipientAccount = await connection.getAccountInfo(recipient, "confirmed");
-  if (
-    recipientAccount &&
-    (recipientAccount.executable ||
-      recipientAccount.owner.equals(TOKEN_PROGRAM_ID) ||
-      recipientAccount.owner.equals(TOKEN_2022_PROGRAM_ID))
-  ) {
-    throw new SendFlowError("invalid_recipient", "The recipient is a token mint, token account, or program, not a wallet.");
+  if (recipientAccount && (recipientAccount.executable || !recipientAccount.owner.equals(SystemProgram.programId))) {
+    throw new SendFlowError("invalid_recipient", "The recipient is a token mint, token account, program, or other non-wallet account.");
   }
   const amount = parseUiAmount(input.amount, decimals);
 
@@ -288,7 +283,7 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   try {
     await confirmSignature(connection, signature, { commitment: "confirmed", timeoutMs: input.confirmationTimeoutMs ?? 90_000 });
   } catch (error) {
-    const message = error instanceof Error && /failed/.test(error.message)
+    const message = error instanceof TransactionFailedError
       ? "The transaction was submitted but failed on-chain."
       : "The transaction was submitted but not confirmed in time. Check the explorer before retrying.";
     throw new SendFlowError("confirm_failed", `${message} Signature: ${signature}`);

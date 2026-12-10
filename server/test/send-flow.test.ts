@@ -153,6 +153,42 @@ describe('executeSplSend', () => {
     expect(connection.sendRawTransaction).not.toHaveBeenCalled();
   });
 
+  it('rejects an existing recipient owned by a non-wallet program', async () => {
+    const stakeProgram = new PublicKey('Stake11111111111111111111111111111111111111');
+    const connection = fakeConnection({ getAccountInfo: vi.fn(async () => ({ owner: stakeProgram, executable: false })) });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'invalid_recipient' });
+  });
+
+  it('accepts an existing System Program wallet as recipient', async () => {
+    const connection = fakeConnection({ getAccountInfo: vi.fn(async () => ({ owner: SystemProgram.programId, executable: false })) });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).resolves.toMatchObject({ recipient: recipient.toBase58() });
+  });
+
+  it('does not report a status-lookup error as an on-chain failure', async () => {
+    const connection = fakeConnection({
+      getSignatureStatuses: vi.fn(async () => { throw new Error('failed to get signature status: 503'); })
+    });
+    const error = await executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1', confirmationTimeoutMs: 50
+    }).catch((caught: unknown) => caught as SendFlowError);
+    expect(error).toMatchObject({ code: 'confirm_failed' });
+    expect((error as SendFlowError).message).toContain('not confirmed in time');
+    expect((error as SendFlowError).message).not.toContain('failed on-chain');
+  });
+
+  it('reports an observed on-chain error as a failure', async () => {
+    const connection = fakeConnection({
+      getSignatureStatuses: vi.fn(async () => ({ value: [{ confirmationStatus: 'confirmed', err: { InstructionError: [1, 'Custom'] } }] }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toThrow('failed on-chain');
+  });
+
   it('rejects Token-2022 mints with scaled display amounts', async () => {
     const connection = fakeConnection({
       getParsedAccountInfo: vi.fn(async () => ({
