@@ -869,7 +869,7 @@ export default function Home() {
                     <dl>
                       <dt>Amount</dt>
                       <dd>
-                        {receipt.amountUi} {result?.symbol ?? shorten(receipt.mint)}
+                        {receipt.amountUi} {receipt.mint === activeMint && result?.symbol ? result.symbol : shorten(receipt.mint)}
                       </dd>
                       <dt>Recipient</dt>
                       <dd>
