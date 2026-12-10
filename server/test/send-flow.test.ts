@@ -188,6 +188,20 @@ describe('executeSplSend', () => {
     });
   });
 
+  it('records the pending send before broadcast and clears it once confirmed', async () => {
+    const onPending = vi.fn();
+    const connection = fakeConnection({
+      sendRawTransaction: vi.fn(async () => {
+        expect(onPending).toHaveBeenLastCalledWith(expect.objectContaining({ cluster: 'devnet', lastValidBlockHeight: 100 }));
+        return 'SignatureFromRpc111';
+      })
+    });
+    await executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1', onPending
+    });
+    expect(onPending).toHaveBeenLastCalledWith(null);
+  });
+
   it('reconciles a pending send from its status and blockhash expiry', async () => {
     const pending = {
       signature: 'SignatureFromRpc111', cluster: 'devnet' as const, lastValidBlockHeight: 100,

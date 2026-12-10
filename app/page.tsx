@@ -560,7 +560,8 @@ export default function Home() {
         recipient: recipientTrimmed,
         mint: mint.trim(),
         amount: normalizedAmount,
-        onStage: setSendStage
+        onStage: setSendStage,
+        onPending: storePendingSend
       });
       setReceipt(next);
     } catch (error) {

@@ -188,6 +188,8 @@ export interface SplSendInput {
   amount: string;
   confirmationTimeoutMs?: number;
   onStage?: (stage: SendStage) => void;
+  /** Called with the signed transfer before broadcast, and with null once its outcome is definite. */
+  onPending?: (pending: PendingSend | null) => void;
 }
 
 export type SendStage = "preparing" | "signing" | "submitting" | "confirming";
@@ -313,11 +315,15 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
     recipient: recipient.toBase58(),
     amountUi: formatUnits(amount, decimals)
   });
+  input.onPending?.(pendingFor(localSignature));
   let signature: string;
   try {
     signature = await connection.sendRawTransaction(signed, { preflightCommitment: "confirmed" });
   } catch (error) {
-    if (error instanceof SendTransactionError) throw new SendFlowError("submit_failed", rpcMessage(error));
+    if (error instanceof SendTransactionError) {
+      input.onPending?.(null);
+      throw new SendFlowError("submit_failed", rpcMessage(error));
+    }
     throw new SendFlowError(
       "submit_unknown",
       `The network did not answer, so the transfer may or may not have been sent. Check the explorer before retrying. Signature: ${localSignature}`,
@@ -330,6 +336,7 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
     await confirmSignature(connection, signature, { commitment: "confirmed", timeoutMs: input.confirmationTimeoutMs ?? 90_000 });
   } catch (error) {
     if (error instanceof TransactionFailedError) {
+      input.onPending?.(null);
       throw new SendFlowError("confirm_failed", `The transaction was submitted but failed on-chain. Signature: ${signature}`);
     }
     throw new SendFlowError(
@@ -339,6 +346,7 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
     );
   }
 
+  input.onPending?.(null);
   return {
     signature,
     explorerUrl: explorerTxUrl(signature, cluster),
