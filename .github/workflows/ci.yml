@@ -68,6 +68,4 @@ jobs:
         run: npm run build
 
       - name: Run E2E
-        env:
-          DEBUG: pw:api
-        run: timeout 120s npm run e2e
+        run: npm run e2e

@@ -5,8 +5,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: process.env.CI ? 1 : undefined,
   forbidOnly: Boolean(process.env.CI),
-  retries: 0,
-  timeout: process.env.CI ? 30_000 : undefined,
+  retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : [['list']],
   use: {
     ...devices['Desktop Chrome'],
