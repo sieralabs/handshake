@@ -30,13 +30,17 @@ export function authoritiesConfirmedRevoked(checkCodes: readonly string[] = []):
   return checkCodes.includes("REVOKED_MINT_AUTHORITY") && checkCodes.includes("REVOKED_FREEZE_AUTHORITY");
 }
 
+export function permanentDelegateCheckCode(checkCodes: readonly string[] = []): boolean {
+  return checkCodes.includes("PERMANENT_DELEGATE") || checkCodes.includes("PERMANENT_DELEGATE_UNKNOWN");
+}
+
 /** Only a mainnet send of a Genuine mint with both authorities confirmed revoked skips the explicit acknowledgement. */
 export function requiresRiskAcknowledgement(
   status: string | null | undefined,
   checkCodes: readonly string[] = [],
   cluster: SolanaCluster = "mainnet-beta"
 ): boolean {
-  return cluster !== "mainnet-beta" || status !== "Genuine" || !authoritiesConfirmedRevoked(checkCodes);
+  return cluster !== "mainnet-beta" || status !== "Genuine" || !authoritiesConfirmedRevoked(checkCodes) || permanentDelegateCheckCode(checkCodes);
 }
 
 /** Parse a canonical base58 wallet address exactly as typed; never normalizes or substitutes. */
@@ -120,9 +124,26 @@ export async function reconcilePendingSend(connection: Connection, pending: Pend
 export interface MintInfo {
   decimals: number;
   programId: PublicKey;
+  permanentDelegate: string | null | undefined;
 }
 
 const SCALED_AMOUNT_EXTENSIONS = new Set(["scaledUiAmountConfig", "interestBearingConfig"]);
+
+function permanentDelegateFromExtensions(info: Record<string, unknown>): string | null | undefined {
+  if (typeof info.permanent_delegate === "string" && info.permanent_delegate.trim()) return info.permanent_delegate;
+  if (info.permanent_delegate === null) return null;
+  if (!Array.isArray(info.extensions)) return undefined;
+  const extension = info.extensions.find((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    const name = (entry as Record<string, unknown>).extension ?? (entry as Record<string, unknown>).type;
+    return name === "permanentDelegate" || name === "permanent_delegate";
+  });
+  if (!extension || typeof extension !== "object") return null;
+  const state = (extension as Record<string, unknown>).state;
+  const stateRecord = state && typeof state === "object" ? state as Record<string, unknown> : {};
+  const delegate = stateRecord.delegate ?? stateRecord.permanentDelegate ?? stateRecord.permanent_delegate ?? (extension as Record<string, unknown>).delegate;
+  return typeof delegate === "string" && delegate.trim() ? delegate : undefined;
+}
 
 export async function fetchMintInfo(connection: Connection, mint: PublicKey, commitment: Commitment = "confirmed"): Promise<MintInfo> {
   const response = await connection.getParsedAccountInfo(mint, commitment);
@@ -139,14 +160,16 @@ export async function fetchMintInfo(connection: Connection, mint: PublicKey, com
   if (parsed?.type !== "mint" || typeof decimals !== "number") {
     throw new SendFlowError("not_a_mint", "This address is not an SPL token mint on the selected network.");
   }
-  const extensions = Array.isArray(parsed.info?.extensions) ? parsed.info.extensions : [];
+  const info = (parsed.info ?? {}) as Record<string, unknown>;
+  const extensions = Array.isArray(info.extensions) ? info.extensions : [];
   if (extensions.some((entry) => typeof entry?.extension === "string" && SCALED_AMOUNT_EXTENSIONS.has(entry.extension))) {
     throw new SendFlowError(
       "unsupported_mint",
       "This token uses a scaled or interest-bearing display amount, which Handshake does not support for sends yet."
     );
   }
-  return { decimals, programId };
+  const permanentDelegate = programId.equals(TOKEN_2022_PROGRAM_ID) ? permanentDelegateFromExtensions(info) : null;
+  return { decimals, programId, permanentDelegate };
 }
 
 interface SignTransactionFeature {
@@ -186,6 +209,7 @@ export interface SplSendInput {
   recipient: string;
   mint: string;
   amount: string;
+  riskAcknowledged?: boolean;
   confirmationTimeoutMs?: number;
   onStage?: (stage: SendStage) => void;
   /** Called with the signed transfer before broadcast, and with null once its outcome is definite. */
@@ -257,7 +281,19 @@ export async function executeSplSend(input: SplSendInput): Promise<SplSendReceip
   const owner = new PublicKey(selection.account.address);
   input.onStage?.("preparing");
 
-  const { decimals, programId } = await fetchMintInfo(connection, mint);
+  const { decimals, programId, permanentDelegate } = await fetchMintInfo(connection, mint);
+  if (programId.equals(TOKEN_2022_PROGRAM_ID) && permanentDelegate === undefined) {
+    throw new SendFlowError(
+      "permanent_delegate_unknown",
+      "This Token-2022 mint's permanent-delegate status could not be confirmed from the selected RPC. Nothing was sent."
+    );
+  }
+  if (permanentDelegate !== null && !input.riskAcknowledged) {
+    throw new SendFlowError(
+      "permanent_delegate_risk",
+      "This mint has a permanent delegate that can transfer or burn holder tokens. Confirm the Signal Card warning before sending."
+    );
+  }
   const recipientAccount = await connection.getAccountInfo(recipient, "confirmed");
   if (recipientAccount && (recipientAccount.executable || !recipientAccount.owner.equals(SystemProgram.programId))) {
     throw new SendFlowError("invalid_recipient", "The recipient is a token mint, token account, program, or other non-wallet account.");

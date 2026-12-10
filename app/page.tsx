@@ -570,6 +570,7 @@ export default function Home() {
         recipient: recipientTrimmed,
         mint: mint.trim(),
         amount: normalizedAmount,
+        riskAcknowledged: riskAck,
         onStage: setSendStage,
         onPending: storePendingSend
       });

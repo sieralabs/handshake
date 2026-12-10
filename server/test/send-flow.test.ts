@@ -80,6 +80,8 @@ describe('send flow helpers', () => {
   it('requires acknowledgement for every non-genuine status', () => {
     const revoked = ['REVOKED_MINT_AUTHORITY', 'REVOKED_FREEZE_AUTHORITY'];
     expect(requiresRiskAcknowledgement('Genuine', revoked)).toBe(false);
+    expect(requiresRiskAcknowledgement('Genuine', [...revoked, 'PERMANENT_DELEGATE'])).toBe(true);
+    expect(requiresRiskAcknowledgement('Genuine', [...revoked, 'PERMANENT_DELEGATE_UNKNOWN'])).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine')).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine', ['REVOKED_MINT_AUTHORITY'])).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine', revoked, 'devnet')).toBe(true);
@@ -256,6 +258,31 @@ describe('executeSplSend', () => {
     await expect(executeSplSend({
       connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
     })).rejects.toMatchObject({ code: 'unsupported_mint' });
+  });
+
+  it('requires acknowledgement before sending a Token-2022 mint with a permanent delegate', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: {
+          owner: TOKEN_2022_PROGRAM_ID,
+          data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [{ extension: 'permanentDelegate', state: { delegate: 'Delegate1111111111111111111111111111111111111' } }] } } }
+        }
+      }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'permanent_delegate_risk' });
+  });
+
+  it('does not assume a Token-2022 permanent delegate is absent when extensions are unavailable', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: { owner: TOKEN_2022_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6 } } } }
+      }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1', riskAcknowledged: true
+    })).rejects.toMatchObject({ code: 'permanent_delegate_unknown' });
   });
 
   it('reports an unknown outcome with the signature when the RPC does not answer', async () => {

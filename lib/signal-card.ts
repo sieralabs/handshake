@@ -1,4 +1,5 @@
 import { PublicKey } from '@solana/web3.js';
+import { TOKEN_2022_PROGRAM_ID } from '@solana/spl-token';
 import { matchKnownLookalike, type KnownLookalikeMatch } from '../server/lib/intelligence/lookalike-registry';
 
 export type SignalStatus = 'verified' | 'caution' | 'unknown' | 'error';
@@ -54,6 +55,24 @@ export interface ProviderPayload {
 
 function isActiveAuthority(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
+}
+
+function permanentDelegateFromTokenInfo(tokenInfo: Record<string, unknown> | undefined, tokenProgram: string | undefined): string | null | undefined {
+  if (tokenProgram !== TOKEN_2022_PROGRAM_ID.toBase58()) return null;
+  if (typeof tokenInfo?.permanent_delegate === 'string' && tokenInfo.permanent_delegate.trim()) return tokenInfo.permanent_delegate;
+  if (tokenInfo?.permanent_delegate === null) return null;
+  const extensions = tokenInfo?.extensions;
+  if (!Array.isArray(extensions)) return undefined;
+  const extension = extensions.find((entry) => {
+    if (!entry || typeof entry !== 'object') return false;
+    const name = (entry as Record<string, unknown>).extension ?? (entry as Record<string, unknown>).type;
+    return name === 'permanentDelegate' || name === 'permanent_delegate';
+  });
+  if (!extension || typeof extension !== 'object') return null;
+  const state = (extension as Record<string, unknown>).state;
+  const stateRecord = state && typeof state === 'object' ? state as Record<string, unknown> : {};
+  const delegate = stateRecord.delegate ?? stateRecord.permanentDelegate ?? stateRecord.permanent_delegate ?? (extension as Record<string, unknown>).delegate;
+  return typeof delegate === 'string' && delegate.trim() ? delegate : undefined;
 }
 
 export function isCanonicalSolanaMint(value: string): boolean {
@@ -197,6 +216,33 @@ function buildStructuredChecks(
         source: 'helius'
       });
     }
+    if (oc.tokenProgram === TOKEN_2022_PROGRAM_ID.toBase58()) {
+      if (isActiveAuthority(oc.permanentDelegate)) {
+        checks.push({
+          code: 'PERMANENT_DELEGATE',
+          label: 'Permanent delegate can transfer or burn holder tokens',
+          detail: 'A Token-2022 permanent delegate can transfer or burn tokens from holder accounts.',
+          severity: 'warning',
+          source: 'helius'
+        });
+      } else if (oc.permanentDelegate === null) {
+        checks.push({
+          code: 'NO_PERMANENT_DELEGATE',
+          label: 'No permanent delegate',
+          detail: 'No Token-2022 permanent delegate was present in the fetched mint extensions.',
+          severity: 'positive',
+          source: 'helius'
+        });
+      } else {
+        checks.push({
+          code: 'PERMANENT_DELEGATE_UNKNOWN',
+          label: 'Permanent delegate status unavailable',
+          detail: 'The fetched Token-2022 mint data did not include enough extension data to determine permanent-delegate status.',
+          severity: 'warning',
+          source: 'helius'
+        });
+      }
+    }
     if (!('mintAuthority' in oc) && !('freezeAuthority' in oc)) {
       checks.push({
         code: 'ONCHAIN_METADATA',
@@ -293,6 +339,8 @@ export async function buildSignalCard(
 
   const activeMintAuthority = onchain.some((entry) => isActiveAuthority(entry.data.mintAuthority));
   const activeFreezeAuthority = onchain.some((entry) => isActiveAuthority(entry.data.freezeAuthority));
+  const activePermanentDelegate = onchain.some((entry) => entry.data.tokenProgram === TOKEN_2022_PROGRAM_ID.toBase58() && isActiveAuthority(entry.data.permanentDelegate));
+  const unknownPermanentDelegate = onchain.some((entry) => entry.data.tokenProgram === TOKEN_2022_PROGRAM_ID.toBase58() && entry.data.permanentDelegate === undefined);
   let score = evidenceCount === 0 ? null : Math.max(0, Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0) - (activeMintAuthority ? 30 : 0) - (activeFreezeAuthority ? 30 : 0)));
   if (score !== null && checks.some((c) => c.code === 'SYMBOL_MISMATCH')) {
     score = Math.max(0, score - 25);
@@ -306,7 +354,7 @@ export async function buildSignalCard(
       ? 'error'
       : evidenceCount === 0
         ? 'unknown'
-        : activeMintAuthority || activeFreezeAuthority
+        : activeMintAuthority || activeFreezeAuthority || activePermanentDelegate || unknownPermanentDelegate
           ? 'caution'
           : score !== null && score >= 80
             ? 'verified'
@@ -315,6 +363,8 @@ export async function buildSignalCard(
   const riskReasons = [
     ...(activeMintAuthority ? ['Mint authority is active.'] : []),
     ...(activeFreezeAuthority ? ['Freeze authority is active.'] : []),
+    ...(activePermanentDelegate ? ['A permanent delegate can transfer or burn holder tokens.'] : []),
+    ...(unknownPermanentDelegate ? ['Permanent delegate status could not be confirmed from the fetched Token-2022 mint data.'] : []),
     ...(lookalike?.match ? [`This mint is a known lookalike for ${lookalike.match.canonicalMint}.`] : [])
   ];
   const reasons = errors.length
@@ -466,6 +516,7 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
       const mintAuthority = normalizeHeliusAuthority(tokenInfo?.mint_authority);
       const freezeAuthority = normalizeHeliusAuthority(tokenInfo?.freeze_authority);
       const tokenProgram = typeof tokenInfo?.token_program === 'string' ? tokenInfo.token_program : undefined;
+      const permanentDelegate = permanentDelegateFromTokenInfo(tokenInfo, tokenProgram);
 
       let top10Share: number | undefined;
       if (largestRes.status === 'fulfilled' && rawSupply && rawSupply > 0) {
@@ -488,6 +539,7 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
           supplyUi,
           mintAuthority,
           freezeAuthority,
+          permanentDelegate,
           tokenProgram,
           top10Share
         }
