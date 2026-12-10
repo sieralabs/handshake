@@ -15,6 +15,7 @@ import {
   UNCONFIRMED_AUTHORITIES_REASON,
   MAINNET_ONLY_SIGNAL_REASON,
   authoritiesConfirmedRevoked,
+  fetchMintInfo,
   rpcUrlFor,
   walletCanSign,
   type PendingSend,
@@ -85,6 +86,7 @@ const PRICING = [
 
 const RECENT_STORAGE_KEY = 'handshake.recent.mints.v1';
 const PENDING_SEND_STORAGE_KEY = 'handshake.pending.send.v1';
+const SELECTED_RPC_PERMANENT_DELEGATE_WARNING = 'The selected network reports a permanent delegate that can transfer or burn holder tokens.';
 
 function readPendingSend(): PendingSend | null {
   try {
@@ -220,6 +222,8 @@ export default function Home() {
   const [recipient, setRecipient] = useState('');
   const [cluster, setCluster] = useState<SolanaCluster>('mainnet-beta');
   const [riskAckKey, setRiskAckKey] = useState<string | null>(null);
+  const [selectedRpcWarning, setSelectedRpcWarning] = useState<string | null>(null);
+  const [selectedRpcRiskAckKey, setSelectedRpcRiskAckKey] = useState<string | null>(null);
   const [sendStage, setSendStage] = useState<SendStage | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<SplSendReceipt | null>(null);
@@ -231,6 +235,8 @@ export default function Home() {
 
   function resetSend() {
     setRiskAckKey(null);
+    setSelectedRpcWarning(null);
+    setSelectedRpcRiskAckKey(null);
     setSendError(null);
     setReceipt(null);
   }
@@ -530,13 +536,18 @@ export default function Home() {
   }, [recipientTrimmed, mint]);
   const inspectedForSend = hasSignal && !checking && Boolean(result);
   const ackKey = inspectedForSend ? `${mint.trim()}|${result?.status ?? ''}|${result?.checkedAt ?? ''}` : null;
-  const riskAck = ackKey !== null && riskAckKey === ackKey;
+  const selectedRpcRiskKey = ackKey === null ? null : `${ackKey}|${cluster}`;
+  const cardRiskAck = ackKey !== null && riskAckKey === ackKey;
+  const selectedRpcRiskAck = selectedRpcRiskKey !== null && selectedRpcRiskAckKey === selectedRpcRiskKey;
   const checkCodes = result?.checks?.map((check) => check.code) ?? [];
-  const needsAck = requiresRiskAcknowledgement(result?.status, checkCodes, cluster);
+  const cardNeedsAck = requiresRiskAcknowledgement(result?.status, checkCodes, cluster);
+  const needsAck = cardNeedsAck || selectedRpcWarning !== null;
+  const riskAck = (!cardNeedsAck || cardRiskAck) && (!selectedRpcWarning || selectedRpcRiskAck);
   const ackReasons = [
     ...(cluster !== 'mainnet-beta' ? [MAINNET_ONLY_SIGNAL_REASON] : []),
     ...(result?.status === 'Genuine' && !authoritiesConfirmedRevoked(checkCodes) ? [UNCONFIRMED_AUTHORITIES_REASON] : []),
-    ...(result?.riskReasons ?? [])
+    ...(result?.riskReasons ?? []),
+    ...(selectedRpcWarning ? [selectedRpcWarning] : [])
   ];
   if (result?.status !== 'Genuine' && !result?.riskReasons?.length) ackReasons.push(statusCopy.text);
   const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
@@ -561,8 +572,21 @@ export default function Home() {
     setSendError(null);
     setReceipt(null);
     setPendingNote(null);
+    setSendStage('preparing');
     try {
       const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
+      try {
+        const selectedMint = await fetchMintInfo(connection, new PublicKey(mint.trim()));
+        if (selectedMint.permanentDelegate && !selectedRpcRiskAck) {
+          setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
+          setSendStage(null);
+          return;
+        }
+      } catch (error) {
+        setSendStage(null);
+        setSendError(error instanceof Error ? error.message : 'The selected network could not verify this mint. Nothing was sent.');
+        return;
+      }
       const next = await executeSplSend({
         connection,
         selection: wallet,
@@ -570,15 +594,21 @@ export default function Home() {
         recipient: recipientTrimmed,
         mint: mint.trim(),
         amount: normalizedAmount,
+        riskAcknowledged: selectedRpcWarning !== null && selectedRpcRiskAck,
         onStage: setSendStage,
         onPending: storePendingSend
       });
       setReceipt(next);
     } catch (error) {
       if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
-      setSendError(
-        error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
-      );
+      if (error instanceof SendFlowError && error.code === 'permanent_delegate_risk') {
+        setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
+        setSelectedRpcRiskAckKey(null);
+      } else {
+        setSendError(
+          error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
+        );
+      }
     } finally {
       setSendStage(null);
     }
@@ -921,7 +951,15 @@ export default function Home() {
                       ))}
                     </ul>
                     <label className="ack-row">
-                      <input type="checkbox" checked={riskAck} onChange={(event) => setRiskAckKey(event.target.checked ? ackKey : null)} />
+                      <input
+                        type="checkbox"
+                        checked={riskAck}
+                        onChange={(event) => {
+                          const nextAck = event.target.checked;
+                          setRiskAckKey(nextAck ? ackKey : null);
+                          setSelectedRpcRiskAckKey(nextAck && selectedRpcWarning ? selectedRpcRiskKey : null);
+                        }}
+                      />
                       <span>I reviewed these warnings and still want to send this token.</span>
                     </label>
                   </div>

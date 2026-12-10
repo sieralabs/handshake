@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { PublicKey, Transaction } from '@solana/web3.js';
-import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const GENUINE = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
 const LOOKALIKE = 'GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr';
 const ACTIVE_AUTHORITY = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const NO_HOLDERS = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
+const TOKEN2022_MISMATCH = '8F7b5m2JH6dHYoXrmSQKDfsiN2XhCq5V7ZABNRm1Tjy2';
+const TOKEN2022_DELEGATE = '7oqxuUoCyuuGGEUmhfhSiUTCakoKrjDpVRJHX9SKeRGQ';
 const BASE_URL = 'http://127.0.0.1:3101';
 const DEVNET_RPC = 'https://api.devnet.solana.com';
+const MAINNET_RPC = 'https://api.mainnet-beta.solana.com';
 const SENDER = '4ye81p8VLCA1ESN3URKXRsQcKJxrwpqqc4yczQ4QwYuM';
 const RECIPIENT = '3Fr1aRxGn1DgXvhv2SaGFgkMefP8yWTJnPiJkcRyeRNx';
 const FAKE_SIGNATURE = '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
@@ -106,18 +109,39 @@ const fixtures: Record<string, Fixture> = {
     reasons: ['Mint authority is active.', 'Freeze authority is active.'],
     checks: [checks.activeMint, checks.activeFreeze],
     onchain: [{ source: 'helius', kind: 'onchain', data: { mintAuthority: 'MintAuthFixture', freezeAuthority: 'FreezeAuthFixture', top10Share: 0.41, decimals: 6, supplyUi: 1_000_000 } }]
+  }),
+  [TOKEN2022_MISMATCH]: fixture({
+    token: [{ source: 'coingecko', kind: 'token', data: { name: 'Token 2022 Mismatch', symbol: 'T22M' } }]
   })
 };
 
 interface RpcLog {
   methods: string[];
   sentTransactions: string[];
+  token2022ParsedReads?: number;
 }
 
 function rpcResult(method: string, params: unknown[], log: RpcLog): unknown {
   const context = { slot: 1, apiVersion: '2.0.0' };
   switch (method) {
     case 'getAccountInfo':
+      if (params[0] === TOKEN2022_MISMATCH) {
+        log.token2022ParsedReads = (log.token2022ParsedReads ?? 0) + 1;
+        const extensions = log.token2022ParsedReads === 1
+          ? [{ extension: 'mintCloseAuthority', state: {} }]
+          : [{ extension: 'permanentDelegate', state: { delegate: TOKEN2022_DELEGATE } }];
+        return {
+          context,
+          value: {
+            data: { program: 'spl-token-2022', space: 122, parsed: { type: 'mint', info: { decimals: 6, isInitialized: true, supply: '1000000000000', mintAuthority: null, freezeAuthority: null, extensions } } },
+            executable: false,
+            lamports: 1_461_600,
+            owner: TOKEN_2022_PROGRAM_ID.toBase58(),
+            rentEpoch: 0,
+            space: 122
+          }
+        };
+      }
       if (params[0] !== ACTIVE_AUTHORITY) return { context, value: null };
       return {
         context,
@@ -162,7 +186,7 @@ async function installFixtures(page: Page, rpcLog: RpcLog = { methods: [], sentT
   const requestedMints: string[] = [];
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
-    if (url.origin === DEVNET_RPC) {
+    if (url.origin === DEVNET_RPC || url.origin === MAINNET_RPC) {
       const body = route.request().postDataJSON() as { id: unknown; method: string; params?: unknown[] };
       rpcLog.methods.push(body.method);
       await route.fulfill({
@@ -494,5 +518,40 @@ test.describe('Safe SPL send', () => {
     await expect(page.locator('p.input-error[role="alert"]')).toContainText('canonical Solana address');
     await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
     await expect(page.getByRole('group', { name: 'Risk confirmation' })).toHaveCount(0);
+  });
+
+  test('requires acknowledgement when the authoritative read first detects a permanent delegate', async ({ page }) => {
+    const rpcLog: RpcLog = { methods: [], sentTransactions: [] };
+    await installTestWallet(page);
+    await installFixtures(page, rpcLog);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByLabel('Solana mint address').fill(TOKEN2022_MISMATCH);
+    await page.getByLabel('Transfer amount').fill('1');
+    await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(page.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Risk confirmation' })).toHaveCount(0);
+
+    const sendButton = page.getByRole('button', { name: /Sign and send transfer/ });
+    await sendButton.click();
+    const gate = page.getByRole('group', { name: 'Risk confirmation' });
+    await expect(gate).toContainText('The selected network reports a permanent delegate');
+    await expect(sendButton).toBeDisabled();
+    expect(rpcLog.sentTransactions).toHaveLength(0);
+
+    await gate.getByLabel('I reviewed these warnings and still want to send this token.').check();
+    await expect(sendButton).toBeEnabled();
+    await sendButton.click();
+
+    const receipt = page.getByRole('status', { name: 'Transfer receipt' });
+    await expect(receipt).toContainText('Transfer confirmed');
+    expect(rpcLog.sentTransactions).toHaveLength(1);
+    const sent = Transaction.from(Buffer.from(rpcLog.sentTransactions[0], 'base64'));
+    const transfer = sent.instructions.find((ix) => ix.programId.equals(TOKEN_2022_PROGRAM_ID) && ix.data[0] === 12);
+    expect(transfer?.keys[2].pubkey.toBase58()).toBe(
+      getAssociatedTokenAddressSync(new PublicKey(TOKEN2022_MISMATCH), new PublicKey(RECIPIENT), false, TOKEN_2022_PROGRAM_ID).toBase58()
+    );
   });
 });

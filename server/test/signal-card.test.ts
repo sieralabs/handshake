@@ -88,12 +88,28 @@ describe('Signal Card', () => {
   });
 
   it('preserves revoked authorities as explicit null and keeps the card verified', async () => {
-    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null } }) }));
+    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: { interface: 'Fungible', mintAuthority: null, freezeAuthority: null, tokenProgram: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb', permanentDelegate: null } }) }));
     expect(card.status).toBe('verified');
     expect(card.checks).toEqual(expect.arrayContaining([
       expect.objectContaining({ code: 'REVOKED_MINT_AUTHORITY' }),
-      expect.objectContaining({ code: 'REVOKED_FREEZE_AUTHORITY' })
+      expect.objectContaining({ code: 'REVOKED_FREEZE_AUTHORITY' }),
+      expect.objectContaining({ code: 'NO_PERMANENT_DELEGATE' })
     ]));
+  });
+
+  it('downgrades a Token-2022 mint with a permanent delegate despite revoked authorities', async () => {
+    const card = await buildSignalCard(mint, providers({ helius: async () => ({ onchain: {
+      interface: 'Fungible',
+      mintAuthority: null,
+      freezeAuthority: null,
+      tokenProgram: 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb',
+      permanentDelegate: 'Delegate1111111111111111111111111111111111111'
+    } }) }));
+    expect(card.status).toBe('caution');
+    expect(card.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: 'PERMANENT_DELEGATE', severity: 'warning' })
+    ]));
+    expect(card.reasons).toContain('A permanent delegate can transfer or burn holder tokens.');
   });
 
   it('turns an injected exact lookalike match into caution', async () => {

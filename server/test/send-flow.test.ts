@@ -1,9 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Keypair, PublicKey, SendTransactionError, SystemProgram, Transaction, type Connection } from '@solana/web3.js';
-import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import {
+  ACCOUNT_SIZE,
+  AccountType,
+  ExtensionType,
+  MintLayout,
+  PERMANENT_DELEGATE_SIZE,
+  TOKEN_2022_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync
+} from '@solana/spl-token';
 import {
   executeSplSend,
   explorerTxUrl,
+  fetchMintInfo,
   formatUnits,
   parseRecipient,
   parseUiAmount,
@@ -38,6 +48,25 @@ function fakeConnection(overrides: Partial<Record<string, unknown>> = {}) {
     getSignatureStatuses: vi.fn(async () => ({ value: [{ confirmationStatus: 'confirmed', err: null }] })),
     ...overrides
   } as unknown as Connection & Record<string, ReturnType<typeof vi.fn>>;
+}
+
+function rawToken2022Mint(delegate: PublicKey) {
+  const data = Buffer.alloc(ACCOUNT_SIZE + 1 + 4 + PERMANENT_DELEGATE_SIZE);
+  MintLayout.encode({
+    mintAuthorityOption: 0,
+    mintAuthority: PublicKey.default,
+    supply: 1_000_000n,
+    decimals: 6,
+    isInitialized: true,
+    freezeAuthorityOption: 0,
+    freezeAuthority: PublicKey.default
+  }, data);
+  data[ACCOUNT_SIZE] = AccountType.Mint;
+  const offset = ACCOUNT_SIZE + 1;
+  data.writeUInt16LE(ExtensionType.PermanentDelegate, offset);
+  data.writeUInt16LE(PERMANENT_DELEGATE_SIZE, offset + 2);
+  delegate.toBuffer().copy(data, offset + 4);
+  return { data, owner: TOKEN_2022_PROGRAM_ID, executable: false, lamports: 1, rentEpoch: 0 };
 }
 
 function wallet(sign: (tx: Uint8Array) => Uint8Array = (tx) => {
@@ -80,6 +109,8 @@ describe('send flow helpers', () => {
   it('requires acknowledgement for every non-genuine status', () => {
     const revoked = ['REVOKED_MINT_AUTHORITY', 'REVOKED_FREEZE_AUTHORITY'];
     expect(requiresRiskAcknowledgement('Genuine', revoked)).toBe(false);
+    expect(requiresRiskAcknowledgement('Genuine', [...revoked, 'PERMANENT_DELEGATE'])).toBe(true);
+    expect(requiresRiskAcknowledgement('Genuine', [...revoked, 'PERMANENT_DELEGATE_UNKNOWN'])).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine')).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine', ['REVOKED_MINT_AUTHORITY'])).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine', revoked, 'devnet')).toBe(true);
@@ -256,6 +287,89 @@ describe('executeSplSend', () => {
     await expect(executeSplSend({
       connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
     })).rejects.toMatchObject({ code: 'unsupported_mint' });
+  });
+
+  it('requires acknowledgement before sending a Token-2022 mint with a permanent delegate', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: {
+          owner: TOKEN_2022_PROGRAM_ID,
+          data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [{ extension: 'permanentDelegate', state: { delegate: 'Delegate1111111111111111111111111111111111111' } }] } } }
+        }
+      }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'permanent_delegate_risk' });
+  });
+
+  it('does not assume a Token-2022 permanent delegate is absent when extensions are unavailable', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: { owner: TOKEN_2022_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6 } } } }
+      }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1', riskAcknowledged: true
+    })).rejects.toMatchObject({ code: 'permanent_delegate_unknown' });
+  });
+
+  it('falls back to raw mint data when parsed Token-2022 extensions are empty', async () => {
+    const delegate = Keypair.generate().publicKey;
+    const rawAccount = rawToken2022Mint(delegate);
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: { owner: TOKEN_2022_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [] } } } }
+      })),
+      getAccountInfo: vi.fn(async (address: PublicKey) => address.equals(mint) ? rawAccount : null)
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'permanent_delegate_risk' });
+  });
+
+  it('falls back to raw mint data when parsed Token-2022 extensions are unparseable', async () => {
+    const delegate = Keypair.generate().publicKey;
+    const rawAccount = rawToken2022Mint(delegate);
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: {
+          owner: TOKEN_2022_PROGRAM_ID,
+          data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [{ extension: 'unparseableExtension' }] } } }
+        }
+      })),
+      getAccountInfo: vi.fn(async (address: PublicKey) => address.equals(mint) ? rawAccount : null)
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'permanent_delegate_risk' });
+  });
+
+  it('normalizes a revoked raw permanent delegate to null', async () => {
+    const zeroDelegate = new PublicKey(new Uint8Array(32));
+    const rawAccount = rawToken2022Mint(zeroDelegate);
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: { owner: TOKEN_2022_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [] } } } }
+      })),
+      getAccountInfo: vi.fn(async (address: PublicKey) => address.equals(mint) ? rawAccount : null)
+    });
+    await expect(fetchMintInfo(connection, mint)).resolves.toMatchObject({ permanentDelegate: null });
+  });
+
+  it('trusts a parsed extension list with no permanent delegate entry', async () => {
+    const getAccountInfo = vi.fn(async () => null);
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({
+        value: {
+          owner: TOKEN_2022_PROGRAM_ID,
+          data: { parsed: { type: 'mint', info: { decimals: 6, extensions: [{ extension: 'mintCloseAuthority', state: {} }] } } }
+        }
+      })),
+      getAccountInfo
+    });
+    await expect(fetchMintInfo(connection, mint)).resolves.toMatchObject({ permanentDelegate: null });
+    expect(getAccountInfo).not.toHaveBeenCalled();
   });
 
   it('reports an unknown outcome with the signature when the RPC does not answer', async () => {
