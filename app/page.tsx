@@ -11,6 +11,8 @@ import {
   parseRecipient,
   requiresRiskAcknowledgement,
   UNCONFIRMED_AUTHORITIES_REASON,
+  MAINNET_ONLY_SIGNAL_REASON,
+  authoritiesConfirmedRevoked,
   rpcUrlFor,
   walletCanSign,
   type SendStage,
@@ -469,7 +471,14 @@ export default function Home() {
   const inspectedForSend = hasSignal && !checking && Boolean(result);
   const ackKey = inspectedForSend ? `${mint.trim()}|${result?.status ?? ''}|${result?.checkedAt ?? ''}` : null;
   const riskAck = ackKey !== null && riskAckKey === ackKey;
-  const needsAck = requiresRiskAcknowledgement(result?.status, result?.checks?.map((check) => check.code));
+  const checkCodes = result?.checks?.map((check) => check.code) ?? [];
+  const needsAck = requiresRiskAcknowledgement(result?.status, checkCodes, cluster);
+  const ackReasons = [
+    ...(cluster !== 'mainnet-beta' ? [MAINNET_ONLY_SIGNAL_REASON] : []),
+    ...(result?.status === 'Genuine' && !authoritiesConfirmedRevoked(checkCodes) ? [UNCONFIRMED_AUTHORITIES_REASON] : []),
+    ...(result?.riskReasons ?? [])
+  ];
+  if (result?.status !== 'Genuine' && !result?.riskReasons?.length) ackReasons.push(statusCopy.text);
   const amountPositive = Boolean(normalizedAmount) && !amountError && Number(normalizedAmount) > 0;
   const sendBlockers = [
     !wallet ? 'Connect a wallet.' : null,
@@ -838,10 +847,7 @@ export default function Home() {
                       <strong>{statusCopy.label}.</strong> Review before sending:
                     </p>
                     <ul>
-                      {(result?.status === 'Genuine'
-                        ? [UNCONFIRMED_AUTHORITIES_REASON, ...(result.riskReasons ?? [])]
-                        : result?.riskReasons?.length ? result.riskReasons : [statusCopy.text]
-                      ).map((reason) => (
+                      {ackReasons.map((reason) => (
                         <li key={reason}>{reason}</li>
                       ))}
                     </ul>

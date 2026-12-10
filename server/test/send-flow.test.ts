@@ -81,6 +81,7 @@ describe('send flow helpers', () => {
     expect(requiresRiskAcknowledgement('Genuine', revoked)).toBe(false);
     expect(requiresRiskAcknowledgement('Genuine')).toBe(true);
     expect(requiresRiskAcknowledgement('Genuine', ['REVOKED_MINT_AUTHORITY'])).toBe(true);
+    expect(requiresRiskAcknowledgement('Genuine', revoked, 'devnet')).toBe(true);
     for (const status of ['Caution', 'LookalikeRisk', 'Unknown', undefined]) {
       expect(requiresRiskAcknowledgement(status, revoked)).toBe(true);
     }

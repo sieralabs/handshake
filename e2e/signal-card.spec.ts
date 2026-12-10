@@ -424,6 +424,24 @@ test.describe('Safe SPL send', () => {
     await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
   });
 
+  test('requires confirmation for a Genuine mainnet card when sending on devnet', async ({ page }) => {
+    await installTestWallet(page);
+    await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByLabel('Solana mint address').fill(GENUINE);
+    await page.getByLabel('Transfer amount').fill('1');
+    await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(page.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Risk confirmation' })).toHaveCount(0);
+
+    await page.getByLabel('Send on network').selectOption('devnet');
+    await expect(page.getByRole('group', { name: 'Risk confirmation' })).toContainText('does not verify the mint on the selected network');
+    await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
+  });
+
   test('rejects comma decimals instead of reinterpreting the amount', async ({ page }) => {
     await installFixtures(page);
     await page.goto('/');

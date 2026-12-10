@@ -24,10 +24,19 @@ export function explorerTxUrl(signature: string, cluster: SolanaCluster): string
 
 export const UNCONFIRMED_AUTHORITIES_REASON = "Mint and freeze authority status could not be confirmed from on-chain evidence.";
 
-/** Anything short of Genuine with both authorities confirmed revoked requires an explicit acknowledgement before signing. */
-export function requiresRiskAcknowledgement(status: string | null | undefined, checkCodes: readonly string[] = []): boolean {
-  if (status !== "Genuine") return true;
-  return !checkCodes.includes("REVOKED_MINT_AUTHORITY") || !checkCodes.includes("REVOKED_FREEZE_AUTHORITY");
+export const MAINNET_ONLY_SIGNAL_REASON = "The Signal Card describes this address on mainnet; it does not verify the mint on the selected network.";
+
+export function authoritiesConfirmedRevoked(checkCodes: readonly string[] = []): boolean {
+  return checkCodes.includes("REVOKED_MINT_AUTHORITY") && checkCodes.includes("REVOKED_FREEZE_AUTHORITY");
+}
+
+/** Only a mainnet send of a Genuine mint with both authorities confirmed revoked skips the explicit acknowledgement. */
+export function requiresRiskAcknowledgement(
+  status: string | null | undefined,
+  checkCodes: readonly string[] = [],
+  cluster: SolanaCluster = "mainnet-beta"
+): boolean {
+  return cluster !== "mainnet-beta" || status !== "Genuine" || !authoritiesConfirmedRevoked(checkCodes);
 }
 
 /** Parse a canonical base58 wallet address exactly as typed; never normalizes or substitutes. */
