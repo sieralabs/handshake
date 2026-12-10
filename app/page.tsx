@@ -291,7 +291,7 @@ export default function Home() {
           ? 'The earlier transfer confirmed on-chain. Do not send it again.'
           : outcome === 'failed'
             ? 'The earlier transfer failed on-chain; nothing moved. You can send again.'
-            : 'The earlier transfer expired without landing; nothing moved. You can send again.'
+            : 'No record of the earlier transfer was found and its blockhash has expired, so it can no longer land. Confirm on the explorer that your balance did not move before sending again.'
       );
     } catch {
       setPendingNote('Could not reach the network to check the earlier transfer. Try again.');
