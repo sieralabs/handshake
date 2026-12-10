@@ -429,9 +429,9 @@ export default function Home() {
           <div className="preview-item">
             <div>
               <strong>USD Coin · USDC</strong>
-              <small>Verified issuer · CoinGecko × Solana · $1.00</small>
+              <small>Active authorities · CoinGecko × Solana · $1.00</small>
             </div>
-            <span className="pill pill-genuine">Genuine · 100</span>
+            <span className="pill pill-risk">Caution · 40</span>
           </div>
           <div className="preview-item">
             <div>

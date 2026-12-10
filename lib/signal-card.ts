@@ -52,6 +52,10 @@ export interface ProviderPayload {
   onchain?: Record<string, unknown>;
 }
 
+function isActiveAuthority(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
 export function isCanonicalSolanaMint(value: string): boolean {
   if (!value || value.length < 32 || value.length > 44 || !/^[1-9A-HJ-NP-Za-km-z]+$/.test(value)) return false;
   try {
@@ -148,8 +152,8 @@ function buildStructuredChecks(
 
   const oc = onchain[0]?.data;
   if (oc) {
-    if (oc.mintAuthority === null || (typeof oc.mintAuthority === 'string' && oc.mintAuthority.length > 0)) {
-      const activeMint = typeof oc.mintAuthority === 'string';
+    if (oc.mintAuthority === null || isActiveAuthority(oc.mintAuthority)) {
+      const activeMint = isActiveAuthority(oc.mintAuthority);
       checks.push({
         code: activeMint ? 'ACTIVE_MINT_AUTHORITY' : 'REVOKED_MINT_AUTHORITY',
         label: activeMint ? 'Mint authority active' : 'Mint authority revoked',
@@ -160,8 +164,8 @@ function buildStructuredChecks(
         source: 'helius'
       });
     }
-    if (oc.freezeAuthority === null || (typeof oc.freezeAuthority === 'string' && oc.freezeAuthority.length > 0)) {
-      const activeFreeze = typeof oc.freezeAuthority === 'string';
+    if (oc.freezeAuthority === null || isActiveAuthority(oc.freezeAuthority)) {
+      const activeFreeze = isActiveAuthority(oc.freezeAuthority);
       checks.push({
         code: activeFreeze ? 'ACTIVE_FREEZE_AUTHORITY' : 'REVOKED_FREEZE_AUTHORITY',
         label: activeFreeze ? 'Freeze authority active' : 'Freeze authority disabled',
@@ -254,8 +258,8 @@ export async function buildSignalCard(
   const hasOnchain = onchain.length > 0;
   const checks = buildStructuredChecks(token, market, onchain, errors);
 
-  const activeMintAuthority = onchain.some((entry) => typeof entry.data.mintAuthority === 'string' && entry.data.mintAuthority.length > 0);
-  const activeFreezeAuthority = onchain.some((entry) => typeof entry.data.freezeAuthority === 'string' && entry.data.freezeAuthority.length > 0);
+  const activeMintAuthority = onchain.some((entry) => isActiveAuthority(entry.data.mintAuthority));
+  const activeFreezeAuthority = onchain.some((entry) => isActiveAuthority(entry.data.freezeAuthority));
   let score = evidenceCount === 0 ? null : Math.max(0, Math.min(100, (hasMarket ? 40 : 0) + (hasOnchain ? 40 : 0) + (token.length ? 20 : 0) - (activeMintAuthority ? 30 : 0) - (activeFreezeAuthority ? 30 : 0)));
   if (score !== null && checks.some((c) => c.code === 'SYMBOL_MISMATCH')) {
     score = Math.max(0, score - 25);
