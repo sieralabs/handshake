@@ -4,7 +4,7 @@ This document is the business-scope gate for Handshake. It records what can be s
 
 ## Readiness decision
 
-The repository is ready for a live provider-backed Signal Card demo. The browser renders CoinGecko and Helius evidence, authority-aware scoring, top-10 holder concentration, and an exact public lookalike fixture. The Send workspace remains explicitly read-only and does not sign or submit transactions.
+The repository is ready for a live provider-backed Signal Card demo. The browser renders CoinGecko and Helius evidence, authority-aware scoring, top-10 holder concentration, and an exact public lookalike fixture. The Send workspace builds an SPL `TransferChecked` transaction to the exact typed recipient, requires explicit confirmation for any non-Genuine result, and is signed only by the connected wallet.
 
 ## Evidence inventory
 

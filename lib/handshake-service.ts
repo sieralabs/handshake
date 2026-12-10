@@ -35,9 +35,24 @@ export interface TokenVerificationResult {
     mintAuthority?: string | null;
     freezeAuthority?: string | null;
     top10Share?: number;
+    top10Source?: 'helius' | 'coingecko';
     tokenProgram?: string;
     mintAuthorityRevoked?: boolean;
   };
+}
+
+function shareOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
+}
+
+function top10From(
+  onchainData: Record<string, unknown>,
+  marketData: Record<string, unknown>
+): { share: number; source: 'helius' | 'coingecko' } | undefined {
+  const helius = shareOf(onchainData.top10Share);
+  if (helius !== undefined) return { share: helius, source: 'helius' };
+  const coingecko = shareOf((marketData.holders as Record<string, unknown> | undefined)?.top10Share);
+  return coingecko !== undefined ? { share: coingecko, source: 'coingecko' } : undefined;
 }
 
 export interface HandshakeService {
@@ -157,6 +172,7 @@ export const handshakeService: HandshakeService = {
         : undefined;
 
       const onchainData = data.onchain?.find((item) => item.data)?.data ?? {};
+      const holders = top10From(onchainData, marketData);
       const mintAuthority =
         typeof onchainData.mintAuthority === 'string'
           ? onchainData.mintAuthority
@@ -197,7 +213,8 @@ export const handshakeService: HandshakeService = {
           summary: typeof onchainData.interface === 'string' ? onchainData.interface : undefined,
           mintAuthority,
           freezeAuthority,
-          top10Share: typeof onchainData.top10Share === 'number' ? onchainData.top10Share : undefined,
+          top10Share: holders?.share,
+          top10Source: holders?.source,
           tokenProgram: typeof onchainData.tokenProgram === 'string' ? onchainData.tokenProgram : undefined,
           mintAuthorityRevoked: mintAuthority === null ? true : mintAuthority ? false : undefined
         }

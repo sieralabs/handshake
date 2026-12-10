@@ -1,9 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
+import { PublicKey, Transaction } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
 
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const GENUINE = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
 const LOOKALIKE = 'GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr';
 const ACTIVE_AUTHORITY = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+const NO_HOLDERS = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
 const BASE_URL = 'http://127.0.0.1:3101';
+const DEVNET_RPC = 'https://api.devnet.solana.com';
+const SENDER = '4ye81p8VLCA1ESN3URKXRsQcKJxrwpqqc4yczQ4QwYuM';
+const RECIPIENT = '3Fr1aRxGn1DgXvhv2SaGFgkMefP8yWTJnPiJkcRyeRNx';
+const FAKE_SIGNATURE = '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
 
 type Fixture = Record<string, unknown>;
 
@@ -39,7 +47,7 @@ const checks = {
   knownLookalike: {
     code: 'KNOWN_LOOKALIKE',
     label: 'Known lookalike mint',
-    detail: 'This mint is listed as an impersonation of EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v.',
+    detail: 'This mint is listed as an impersonation of noafKhcTKGZdBFsbWNp77Wtvr9LKkJnJddBmuurH7MT.',
     severity: 'negative',
     source: 'handshake'
   }
@@ -63,13 +71,34 @@ function fixture(overrides: Fixture = {}): Fixture {
 }
 
 const fixtures: Record<string, Fixture> = {
-  [USDC]: fixture(),
+  [GENUINE]: fixture({
+    token: [{ source: 'coingecko', kind: 'token', data: { name: 'Bonk', symbol: 'BONK' } }],
+    market: [{ source: 'coingecko', kind: 'market', data: { priceUsd: 0.00002, change24h: 1.5, marketCapUsd: 1_000_000, volume24hUsd: 50_000, sparkline: [1, 2, 3] } }]
+  }),
+  [USDC]: fixture({
+    status: 'caution',
+    score: 40,
+    reasons: ['On-chain metadata was returned by Helius.', 'Market data was returned by CoinGecko.', 'Mint authority is active.', 'Freeze authority is active.'],
+    checks: [checks.activeMint, checks.activeFreeze],
+    onchain: [{ source: 'helius', kind: 'onchain', data: { mintAuthority: 'UsdcMintAuthFixture', freezeAuthority: 'UsdcFreezeAuthFixture', top10Share: 0.41, decimals: 6, supplyUi: 1_000_000 } }]
+  }),
   [LOOKALIKE]: fixture({
     status: 'caution',
     score: 40,
     reasons: ['This mint is a known lookalike of a canonical token.', 'Market data was returned by CoinGecko.'],
     checks: [checks.knownLookalike],
-    token: [{ source: 'coingecko', kind: 'token', data: { name: 'Lookalike USD Coin', symbol: 'USDC' } }]
+    token: [{ source: 'coingecko', kind: 'token', data: { name: 'N0AF', symbol: 'N0AF' } }]
+  }),
+  [NO_HOLDERS]: fixture({
+    checks: [checks.revokedMint, checks.revokedFreeze, {
+      code: 'HOLDERS_UNAVAILABLE',
+      label: 'Holder data unavailable',
+      detail: 'No provider returned top-10 holder concentration for this mint.',
+      severity: 'neutral',
+      source: 'handshake'
+    }],
+    token: [{ source: 'coingecko', kind: 'token', data: { name: 'Jupiter', symbol: 'JUP' } }],
+    onchain: [{ source: 'helius', kind: 'onchain', data: { mintAuthority: null, freezeAuthority: null, decimals: 6, supplyUi: 10_000_000_000 } }]
   }),
   [ACTIVE_AUTHORITY]: fixture({
     status: 'caution',
@@ -80,10 +109,65 @@ const fixtures: Record<string, Fixture> = {
   })
 };
 
-async function installFixtures(page: Page): Promise<string[]> {
+interface RpcLog {
+  methods: string[];
+  sentTransactions: string[];
+}
+
+function rpcResult(method: string, params: unknown[], log: RpcLog): unknown {
+  const context = { slot: 1, apiVersion: '2.0.0' };
+  switch (method) {
+    case 'getAccountInfo':
+      return {
+        context,
+        value: {
+          data: { program: 'spl-token', space: 82, parsed: { type: 'mint', info: { decimals: 6, isInitialized: true, supply: '1000000000000', mintAuthority: 'MintAuthFixture', freezeAuthority: null } } },
+          executable: false,
+          lamports: 1_461_600,
+          owner: TOKEN_PROGRAM_ID.toBase58(),
+          rentEpoch: 0,
+          space: 82
+        }
+      };
+    case 'getTokenAccountBalance':
+      return { context, value: { amount: '25000000', decimals: 6, uiAmount: 25, uiAmountString: '25' } };
+    case 'getLatestBlockhash':
+      return { context, value: { blockhash: 'EETubP5AKHgjPAhzPAFcb8BAY1hMH639CWCFTqi3hq1k', lastValidBlockHeight: 1_000 } };
+    case 'sendTransaction':
+      log.sentTransactions.push(String(params[0]));
+      return FAKE_SIGNATURE;
+    case 'getSignatureStatuses':
+      return { context, value: [{ slot: 2, confirmations: null, err: null, confirmationStatus: 'confirmed' }] };
+    default:
+      throw new Error(`Unexpected RPC method in E2E: ${method}`);
+  }
+}
+
+async function installTestWallet(page: Page): Promise<void> {
+  await page.addInitScript((address) => {
+    (window as unknown as { solana: unknown }).solana = {
+      isPhantom: true,
+      connect: async () => ({ publicKey: { toString: () => address } }),
+      // Returns the transaction unchanged; the mocked RPC accepts it without verifying signatures.
+      signTransaction: async (transaction: unknown) => transaction
+    };
+  }, SENDER);
+}
+
+async function installFixtures(page: Page, rpcLog: RpcLog = { methods: [], sentTransactions: [] }): Promise<string[]> {
   const requestedMints: string[] = [];
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
+    if (url.origin === DEVNET_RPC) {
+      const body = route.request().postDataJSON() as { id: unknown; method: string; params?: unknown[] };
+      rpcLog.methods.push(body.method);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ jsonrpc: '2.0', id: body.id, result: rpcResult(body.method, body.params ?? [], rpcLog) })
+      });
+      return;
+    }
     if (url.pathname.startsWith('/api/signal/')) {
       const mint = decodeURIComponent(url.pathname.slice('/api/signal/'.length));
       requestedMints.push(mint);
@@ -105,12 +189,12 @@ async function installFixtures(page: Page): Promise<string[]> {
 }
 
 test.describe('Signal Card browser flow', () => {
-  test('loads the homepage with a mint input in read-only mode', async ({ page }) => {
+  test('loads the homepage with a mint input and no wallet connected', async ({ page }) => {
     await installFixtures(page);
     await page.goto('/');
 
     await expect(page.getByLabel('Solana mint address')).toBeVisible();
-    await expect(page.getByText('Read-only mode')).toBeVisible();
+    await expect(page.getByText('No wallet connected')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inspect this mint' })).toBeDisabled();
   });
 
@@ -125,7 +209,23 @@ test.describe('Signal Card browser flow', () => {
     expect(requestedMints).toEqual([]);
   });
 
-  test('renders a genuine USDC Signal Card from a local fixture', async ({ page }) => {
+  test('renders a genuine Signal Card for a token with no active authorities', async ({ page }) => {
+    const requestedMints = await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByLabel('Solana mint address').fill(GENUINE);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+
+    const card = page.locator('.result-card');
+    await expect(card.getByText('Genuine signal')).toBeVisible();
+    await expect(card.getByRole('heading', { name: /Bonk/ })).toBeVisible();
+    await expect(card.locator('.score-badge').getByText('100', { exact: true })).toBeVisible();
+    await expect(card.getByText('Mint authority revoked')).toBeVisible();
+    await expect(card.getByText('Freeze authority disabled')).toBeVisible();
+    expect(requestedMints).toEqual([GENUINE]);
+  });
+
+  test('renders USDC with score, authority caution, market data, holders, and attribution', async ({ page }) => {
     const requestedMints = await installFixtures(page);
     await page.goto('/');
 
@@ -133,13 +233,14 @@ test.describe('Signal Card browser flow', () => {
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
 
     const card = page.locator('.result-card');
-    await expect(card.getByText('Genuine signal')).toBeVisible();
+    await expect(card.getByText('Caution · active risk')).toBeVisible();
     await expect(card.getByRole('heading', { name: /USD Coin/ })).toBeVisible();
-    await expect(card.locator('.score-badge').getByText('100', { exact: true })).toBeVisible();
-    await expect(card.getByText('Mint authority revoked')).toBeVisible();
-    await expect(card.getByText('Freeze authority disabled')).toBeVisible();
+    await expect(card.locator('.score-badge').getByText('40', { exact: true })).toBeVisible();
+    await expect(card.getByText('Mint authority active')).toBeVisible();
+    await expect(card.getByText('Freeze authority active')).toBeVisible();
     await expect(card.getByText('$1.00', { exact: true })).toBeVisible();
-    await expect(card.getByText('Top-10 Holders (41.0%)')).toBeVisible();
+    await expect(card.getByText('Top-10 Holders (41.0% of supply)')).toBeVisible();
+    await expect(card.getByRole('link', { name: 'CoinGecko' })).toHaveAttribute('href', 'https://www.coingecko.com/en/api');
     expect(requestedMints).toEqual([USDC]);
   });
 
@@ -169,5 +270,150 @@ test.describe('Signal Card browser flow', () => {
     await expect(card.getByText('Lookalike / caution')).toBeVisible();
     await expect(card.getByText('Known lookalike mint')).toBeVisible();
     expect(requestedMints).toEqual([LOOKALIKE]);
+  });
+
+  test('offers a labelled demo preset for the known lookalike', async ({ page }) => {
+    const requestedMints = await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Demo: known lookalike' }).click();
+    await expect(page.getByLabel('Solana mint address')).toHaveValue(LOOKALIKE);
+    await expect(page.locator('.result-card').getByText('Known lookalike mint')).toBeVisible();
+    expect(requestedMints).toEqual([LOOKALIKE]);
+  });
+
+  test('shows holder data unavailable instead of decimals or supply', async ({ page }) => {
+    await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByLabel('Solana mint address').fill(NO_HOLDERS);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+
+    const holders = page.locator('.onchain-pill-box').filter({ hasText: 'Top-10 Holders' });
+    await expect(holders.getByText('Holder data unavailable')).toBeVisible();
+    await expect(holders).not.toContainText('dec');
+  });
+});
+
+test.describe('Share link', () => {
+  test('copies a working share URL and shows visible confirmation', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE_URL });
+    await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByLabel('Solana mint address').fill(GENUINE);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await page.getByRole('button', { name: 'Share link' }).click();
+
+    const expected = `${BASE_URL}/?mint=${GENUINE}`;
+    await expect(page.getByRole('button', { name: 'Link copied ✓' })).toBeVisible();
+    await expect(page.locator('.toast[role="status"]')).toHaveText(`Link copied: ${expected}`);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+
+    const shared = await context.newPage();
+    const sharedMints = await installFixtures(shared);
+    await shared.goto(expected);
+    await expect(shared.getByLabel('Solana mint address')).toHaveValue(GENUINE);
+    await expect(shared.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+    expect(sharedMints).toEqual([GENUINE]);
+  });
+});
+
+test.describe('Pricing', () => {
+  test('shows three tiers with a free Explorer and explicit billing periods', async ({ page }) => {
+    await installFixtures(page);
+    await page.goto('/');
+
+    const pricing = page.locator('#pricing');
+    await expect(pricing.getByRole('heading', { name: 'Free to inspect. Paid for scale.' })).toBeVisible();
+    const cards = pricing.locator('.pricing-card');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.nth(0)).toContainText('Explorer');
+    await expect(cards.nth(0)).toContainText('$0');
+    await expect(cards.nth(1)).toContainText('Pro');
+    await expect(cards.nth(1)).toContainText('per month, billed monthly');
+    await expect(cards.nth(2)).toContainText('Institutional');
+    await expect(cards.nth(2)).toContainText('per month, billed monthly');
+  });
+
+  test('keeps the mobile layout within the viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await installFixtures(page);
+    await page.goto('/');
+
+    const cards = page.locator('#pricing .pricing-card');
+    await cards.nth(2).scrollIntoViewIfNeeded();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+    const first = await cards.nth(0).boundingBox();
+    const second = await cards.nth(1).boundingBox();
+    expect(first && second && second.y > first.y + first.height - 1).toBe(true);
+    expect(first!.x + first!.width).toBeLessThanOrEqual(375);
+  });
+});
+
+test.describe('Safe SPL send', () => {
+  test('requires explicit risk confirmation, then signs, submits, and shows a receipt', async ({ page }) => {
+    const rpcLog: RpcLog = { methods: [], sentTransactions: [] };
+    await installTestWallet(page);
+    const requestedMints = await installFixtures(page, rpcLog);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await expect(page.getByText('Wallet connected')).toBeVisible();
+
+    await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
+    await page.getByLabel('Transfer amount').fill('1.5');
+    await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
+    await page.getByLabel('Send on network').selectOption('devnet');
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(page.locator('.result-card').getByText('Caution · active risk')).toBeVisible();
+
+    const gate = page.getByRole('group', { name: 'Risk confirmation' });
+    await expect(gate).toContainText('Mint authority is active.');
+    await expect(gate).toContainText('Freeze authority is active.');
+    const sendButton = page.getByRole('button', { name: /Sign and send transfer/ });
+    await expect(sendButton).toBeDisabled();
+    await expect(page.getByText('Confirm the warnings above to continue.')).toBeVisible();
+
+    await gate.getByLabel('I reviewed these warnings and still want to send this token.').check();
+    await expect(sendButton).toBeEnabled();
+    await sendButton.click();
+
+    const receipt = page.getByRole('status', { name: 'Transfer receipt' });
+    await expect(receipt).toContainText('Transfer confirmed');
+    await expect(receipt).toContainText('1.5');
+    await expect(receipt).toContainText(RECIPIENT);
+    await expect(receipt).toContainText(FAKE_SIGNATURE);
+    await expect(receipt.getByRole('link', { name: /View on Solana Explorer/ })).toHaveAttribute(
+      'href',
+      `https://explorer.solana.com/tx/${FAKE_SIGNATURE}?cluster=devnet`
+    );
+
+    expect(requestedMints).toEqual([ACTIVE_AUTHORITY]);
+    expect(rpcLog.sentTransactions).toHaveLength(1);
+    const sent = Transaction.from(Buffer.from(rpcLog.sentTransactions[0], 'base64'));
+    const mint = new PublicKey(ACTIVE_AUTHORITY);
+    const transfer = sent.instructions.find((ix) => ix.programId.equals(TOKEN_PROGRAM_ID) && ix.data[0] === 12);
+    expect(transfer?.keys[2].pubkey.toBase58()).toBe(getAssociatedTokenAddressSync(mint, new PublicKey(RECIPIENT)).toBase58());
+    expect(transfer?.keys[3].pubkey.toBase58()).toBe(SENDER);
+    expect(sent.feePayer?.toBase58()).toBe(SENDER);
+  });
+
+  test('blocks sending until a valid recipient is typed', async ({ page }) => {
+    await installTestWallet(page);
+    await installFixtures(page);
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByLabel('Solana mint address').fill(GENUINE);
+    await page.getByLabel('Transfer amount').fill('1');
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(page.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+
+    await page.getByLabel('Recipient wallet address').fill('not-a-wallet');
+    await expect(page.locator('p.input-error[role="alert"]')).toContainText('canonical Solana address');
+    await expect(page.getByRole('button', { name: /Sign and send transfer/ })).toBeDisabled();
+    await expect(page.getByRole('group', { name: 'Risk confirmation' })).toHaveCount(0);
   });
 });

@@ -1,4 +1,4 @@
-import { PublicKey } from "@solana/web3.js";
+import { PublicKey, Transaction } from "@solana/web3.js";
 
 /** Wallet Standard boundaries. This module never touches browser globals at import time. */
 
@@ -29,6 +29,7 @@ interface LegacySolanaProvider {
   isPhantom?: boolean;
   isSolflare?: boolean;
   connect(): Promise<{ publicKey?: { toString(): string } }>;
+  signTransaction?(transaction: Transaction): Promise<Transaction>;
   on?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
   removeListener?(event: 'accountChanged' | 'disconnect', listener: (publicKey?: { toString(): string } | null) => void): void;
 }
@@ -74,6 +75,16 @@ function legacyWallet(): StandardWalletLike | undefined {
           return { accounts };
         }
       },
+      ...(provider.signTransaction
+        ? {
+            'solana:signTransaction': {
+              signTransaction: async ({ transaction }: { transaction: Uint8Array }) => {
+                const signed = await provider.signTransaction!(Transaction.from(transaction));
+                return [{ signedTransaction: new Uint8Array(signed.serialize({ requireAllSignatures: false, verifySignatures: false })) }];
+              }
+            }
+          }
+        : {}),
       'standard:events': {
         on: (event: 'change', listener: (props: { accounts?: readonly WalletAccountLike[] }) => void) => {
           if (event !== 'change') return () => undefined;

@@ -6,6 +6,7 @@ import {
   type Signer,
 } from "@solana/web3.js";
 import {
+  TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   createTransferCheckedInstruction,
   getAssociatedTokenAddress,
@@ -28,6 +29,8 @@ export interface SplTransferRequest {
   decimals: number;
   memo?: string;
   commitment?: Commitment;
+  /** SPL Token or Token-2022 program that owns the mint; defaults to the classic SPL Token program. */
+  tokenProgramId?: PublicKey;
   /** Reserved for a future signer flow; this wallet-only flow cannot co-sign sponsored transactions. */
   payer?: Signer;
 }
@@ -53,13 +56,14 @@ export function parseTokenAmount(value: bigint | number | string): bigint {
   return value;
 }
 
-export async function buildSplTransferTransaction(request: SplTransferRequest): Promise<Transaction> {
+export async function buildSplTransferTransaction(request: Omit<SplTransferRequest, "signer">): Promise<Transaction> {
   if (request.payer) {
     throw new Error("Sponsored payer signing is not supported by this wallet flow; omit payer or provide a signer flow that explicitly co-signs.");
   }
   const amount = parseTokenAmount(request.amount);
-  const ownerAta = await getAssociatedTokenAddress(request.mint, request.owner);
-  const destinationAta = await getAssociatedTokenAddress(request.mint, request.destination);
+  const programId = request.tokenProgramId ?? TOKEN_PROGRAM_ID;
+  const ownerAta = await getAssociatedTokenAddress(request.mint, request.owner, false, programId);
+  const destinationAta = await getAssociatedTokenAddress(request.mint, request.destination, false, programId);
   const transaction = new Transaction();
   transaction.add(
     createAssociatedTokenAccountIdempotentInstruction(
@@ -67,6 +71,7 @@ export async function buildSplTransferTransaction(request: SplTransferRequest): 
       destinationAta,
       request.destination,
       request.mint,
+      programId,
     ),
     createTransferCheckedInstruction(
       ownerAta,
@@ -75,12 +80,15 @@ export async function buildSplTransferTransaction(request: SplTransferRequest): 
       request.owner,
       amount,
       request.decimals,
+      [],
+      programId,
     ),
   );
   if (request.memo) transaction.add(createMemoInstruction(request.memo, [request.owner]));
   transaction.feePayer = request.owner;
   const latest = await request.connection.getLatestBlockhash(request.commitment);
   transaction.recentBlockhash = latest.blockhash;
+  transaction.lastValidBlockHeight = latest.lastValidBlockHeight;
   return transaction;
 }
 

@@ -1,0 +1,140 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Keypair, PublicKey, Transaction, type Connection } from '@solana/web3.js';
+import { TOKEN_PROGRAM_ID, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import {
+  executeSplSend,
+  explorerTxUrl,
+  formatUnits,
+  parseRecipient,
+  parseUiAmount,
+  requiresRiskAcknowledgement,
+  SendFlowError
+} from '../../lib/solana/send-flow';
+import type { WalletSelection } from '../../lib/solana/wallet';
+
+const sender = Keypair.generate();
+const recipient = Keypair.generate().publicKey;
+const mint = Keypair.generate().publicKey;
+
+function fakeConnection(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    getParsedAccountInfo: vi.fn(async () => ({
+      value: { owner: TOKEN_PROGRAM_ID, data: { parsed: { type: 'mint', info: { decimals: 6 } } } }
+    })),
+    getTokenAccountBalance: vi.fn(async () => ({ value: { amount: '5000000' } })),
+    getLatestBlockhash: vi.fn(async () => ({ blockhash: Keypair.generate().publicKey.toBase58(), lastValidBlockHeight: 100 })),
+    sendRawTransaction: vi.fn(async () => 'SignatureFromRpc111'),
+    getSignatureStatuses: vi.fn(async () => ({ value: [{ confirmationStatus: 'confirmed', err: null }] })),
+    ...overrides
+  } as unknown as Connection & Record<string, ReturnType<typeof vi.fn>>;
+}
+
+function wallet(sign: (tx: Uint8Array) => Uint8Array = (tx) => {
+  const transaction = Transaction.from(tx);
+  transaction.partialSign(sender);
+  return new Uint8Array(transaction.serialize());
+}): WalletSelection {
+  return {
+    wallet: {
+      name: 'Test wallet',
+      accounts: [],
+      features: {
+        'solana:signTransaction': {
+          signTransaction: async ({ transaction }: { transaction: Uint8Array }) => [{ signedTransaction: sign(transaction) }]
+        }
+      }
+    },
+    account: { address: sender.publicKey.toBase58(), chains: ['solana:devnet'] }
+  };
+}
+
+describe('send flow helpers', () => {
+  it('parses amounts exactly in base units', () => {
+    expect(parseUiAmount('1.25', 6)).toBe(1_250_000n);
+    expect(parseUiAmount('0.000001', 6)).toBe(1n);
+    expect(() => parseUiAmount('0.0000001', 6)).toThrow(SendFlowError);
+    expect(() => parseUiAmount('0', 6)).toThrow(SendFlowError);
+    expect(() => parseUiAmount('-1', 6)).toThrow(SendFlowError);
+    expect(() => parseUiAmount('1e3', 6)).toThrow(SendFlowError);
+    expect(formatUnits(1_250_000n, 6)).toBe('1.25');
+  });
+
+  it('accepts only canonical on-curve recipient addresses', () => {
+    expect(parseRecipient(recipient.toBase58()).equals(recipient)).toBe(true);
+    expect(() => parseRecipient('not-an-address')).toThrow(SendFlowError);
+    const ata = getAssociatedTokenAddressSync(mint, recipient);
+    expect(() => parseRecipient(ata.toBase58())).toThrow(/program-derived/);
+  });
+
+  it('requires acknowledgement for every non-genuine status', () => {
+    expect(requiresRiskAcknowledgement('Genuine')).toBe(false);
+    for (const status of ['Caution', 'LookalikeRisk', 'Unknown', undefined]) {
+      expect(requiresRiskAcknowledgement(status)).toBe(true);
+    }
+  });
+
+  it('builds explorer links per cluster', () => {
+    expect(explorerTxUrl('abc', 'devnet')).toBe('https://explorer.solana.com/tx/abc?cluster=devnet');
+    expect(explorerTxUrl('abc', 'mainnet-beta')).toBe('https://explorer.solana.com/tx/abc');
+  });
+});
+
+describe('executeSplSend', () => {
+  it('signs in the wallet, submits, confirms, and pays the exact recipient', async () => {
+    const connection = fakeConnection();
+    const stages: string[] = [];
+    const receipt = await executeSplSend({
+      connection,
+      selection: wallet(),
+      cluster: 'devnet',
+      recipient: recipient.toBase58(),
+      mint: mint.toBase58(),
+      amount: '1.5',
+      onStage: (stage) => stages.push(stage)
+    });
+    expect(stages).toEqual(['preparing', 'signing', 'submitting', 'confirming']);
+    expect(receipt).toMatchObject({
+      signature: 'SignatureFromRpc111',
+      recipient: recipient.toBase58(),
+      amountUi: '1.5',
+      amountUnits: '1500000',
+      explorerUrl: 'https://explorer.solana.com/tx/SignatureFromRpc111?cluster=devnet'
+    });
+    const sent = Transaction.from(vi.mocked(connection.sendRawTransaction).mock.calls[0][0] as Uint8Array);
+    const transfer = sent.instructions.find((ix) => ix.programId.equals(TOKEN_PROGRAM_ID) && ix.data[0] === 12)!;
+    expect(transfer.keys[2].pubkey.equals(getAssociatedTokenAddressSync(mint, recipient))).toBe(true);
+    expect(sent.feePayer?.equals(sender.publicKey)).toBe(true);
+  });
+
+  it('refuses to submit when the signed transaction pays someone else', async () => {
+    const attacker = Keypair.generate().publicKey;
+    const connection = fakeConnection();
+    const tampering = wallet((tx) => {
+      const transaction = Transaction.from(tx);
+      const transfer = transaction.instructions.find((ix) => ix.data[0] === 12)!;
+      transfer.keys[2] = { ...transfer.keys[2], pubkey: getAssociatedTokenAddressSync(mint, attacker) };
+      return new Uint8Array(transaction.serialize({ requireAllSignatures: false, verifySignatures: false }));
+    });
+    await expect(executeSplSend({
+      connection, selection: tampering, cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'wallet_modified' });
+    expect(connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
+
+  it('stops before signing when the token balance is too low', async () => {
+    const connection = fakeConnection({ getTokenAccountBalance: vi.fn(async () => ({ value: { amount: '10' } })) });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'insufficient_balance' });
+    expect(connection.sendRawTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects mints that are not SPL token mints', async () => {
+    const connection = fakeConnection({
+      getParsedAccountInfo: vi.fn(async () => ({ value: { owner: new PublicKey('11111111111111111111111111111111'), data: {} } }))
+    });
+    await expect(executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1'
+    })).rejects.toMatchObject({ code: 'not_a_mint' });
+  });
+});
