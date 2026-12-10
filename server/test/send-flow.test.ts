@@ -192,6 +192,18 @@ describe('executeSplSend', () => {
     })).rejects.toThrow('failed on-chain');
   });
 
+  it('does not report a processed-only error as a final on-chain failure', async () => {
+    const connection = fakeConnection({
+      getSignatureStatuses: vi.fn(async () => ({ value: [{ confirmationStatus: 'processed', err: { InstructionError: [1, 'Custom'] } }] }))
+    });
+    const error = await executeSplSend({
+      connection, selection: wallet(), cluster: 'devnet', recipient: recipient.toBase58(), mint: mint.toBase58(), amount: '1',
+      confirmationTimeoutMs: 50
+    }).catch((caught: unknown) => caught as SendFlowError);
+    expect(error).toMatchObject({ code: 'confirm_failed' });
+    expect((error as SendFlowError).message).toContain('not confirmed in time');
+  });
+
   it('rejects Token-2022 mints with scaled display amounts', async () => {
     const connection = fakeConnection({
       getParsedAccountInfo: vi.fn(async () => ({

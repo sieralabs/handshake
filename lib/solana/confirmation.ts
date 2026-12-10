@@ -25,8 +25,10 @@ export async function confirmSignature(connection: Connection, signature: string
       });
       const response = await Promise.race([connection.getSignatureStatuses([signature]), timeout]);
       const status = response.value[0];
-      if (status?.err) throw new TransactionFailedError(signature, status.err);
-      if (status && commitmentSatisfied(status, commitment)) return status;
+      if (status && commitmentSatisfied(status, commitment)) {
+        if (status.err) throw new TransactionFailedError(signature, status.err);
+        return status;
+      }
     } finally {
       if (timer) clearTimeout(timer);
     }
