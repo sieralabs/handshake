@@ -71,7 +71,11 @@ function errorFrom(source: ProviderError['source'], error: unknown): ProviderErr
 }
 
 export class ProviderFailure extends Error {
-  constructor(public readonly code: ProviderError['code'], message: string) {
+  constructor(
+    public readonly code: ProviderError['code'],
+    message: string,
+    public readonly holders?: ReturnType<typeof parseCoinGeckoHolders>
+  ) {
     super(message);
     this.name = 'ProviderFailure';
   }
@@ -252,6 +256,7 @@ export async function buildSignalCard(
 
   if (coinGecko.status === 'fulfilled') payloads.push({ source: 'coingecko', value: coinGecko.value });
   else errors.push(errorFrom('coingecko', coinGecko.reason));
+  const partialHolders = coinGecko.status === 'rejected' && coinGecko.reason instanceof ProviderFailure ? coinGecko.reason.holders : undefined;
   if (helius.status === 'fulfilled') payloads.push({ source: 'helius', value: helius.value });
   else errors.push(errorFrom('helius', helius.reason));
 
@@ -283,6 +288,7 @@ export async function buildSignalCard(
   const sources = payloads.map(({ source }) => source);
   const hasMarket = market.some((entry) => normalizedMarketPrice(entry.data) !== undefined);
   const hasOnchain = onchain.length > 0;
+  if (partialHolders) market.push({ source: 'coingecko', kind: 'market', data: { holders: partialHolders } });
   const checks = buildStructuredChecks(token, market, onchain, errors);
 
   const activeMintAuthority = onchain.some((entry) => isActiveAuthority(entry.data.mintAuthority));
@@ -386,7 +392,12 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
         fetchJson(`${baseUrl}/onchain/networks/solana/tokens/${mint}/info`, { headers: { [header]: apiKey } })
       ]);
 
-      if (coinRes.status === 'rejected') throw coinRes.reason;
+      if (coinRes.status === 'rejected') {
+        const holders = holdersRes.status === 'fulfilled' ? parseCoinGeckoHolders(holdersRes.value) : undefined;
+        if (!holders) throw coinRes.reason;
+        const failure = errorFrom('coingecko', coinRes.reason);
+        throw new ProviderFailure(failure.code, failure.message, holders);
+      }
       const body = coinRes.value;
       const md = body.market_data as Record<string, unknown> | undefined;
       const currentPrice = (md?.current_price as Record<string, number> | undefined)?.usd;

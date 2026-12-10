@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSignalCard, parseCoinGeckoHolders, type SignalProviders } from '../../lib/signal-card';
+import { buildSignalCard, parseCoinGeckoHolders, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
 
 const usdc = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
@@ -32,6 +32,16 @@ describe('top-10 holder concentration', () => {
       source: 'coingecko'
     });
     expect(card.checks.some((item) => item.code === 'HOLDERS_UNAVAILABLE')).toBe(false);
+  });
+
+  it('keeps CoinGecko holder data when the contract request fails', async () => {
+    const card = await buildSignalCard(usdc, {
+      coinGecko: async () => { throw new ProviderFailure('request_failed', 'Provider returned HTTP 500.', { top10Share: 0.9 }); },
+      helius: async () => ({ onchain: { decimals: 6, supplyUi: 9e9 } })
+    });
+    expect(card.checks.find((item) => item.code === 'CONCENTRATED_HOLDERS')).toMatchObject({ label: 'Top-10 holders control 90.0%', source: 'coingecko' });
+    expect(card.reasons).toContain('coingecko: Provider returned HTTP 500.');
+    expect(card.score).toBe(40);
   });
 
   it('reports holder data unavailable instead of substituting decimals or supply', async () => {
