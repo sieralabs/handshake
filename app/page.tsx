@@ -86,6 +86,7 @@ const PRICING = [
 
 const RECENT_STORAGE_KEY = 'handshake.recent.mints.v1';
 const PENDING_SEND_STORAGE_KEY = 'handshake.pending.send.v1';
+const SELECTED_RPC_PERMANENT_DELEGATE_WARNING = 'The selected network reports a permanent delegate that can transfer or burn holder tokens.';
 
 function readPendingSend(): PendingSend | null {
   try {
@@ -577,7 +578,7 @@ export default function Home() {
       try {
         const selectedMint = await fetchMintInfo(connection, new PublicKey(mint.trim()));
         if (selectedMint.permanentDelegate && !selectedRpcRiskAck) {
-          setSelectedRpcWarning('The selected network reports a permanent delegate that can transfer or burn holder tokens.');
+          setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
           setSendStage(null);
           return;
         }
@@ -593,16 +594,21 @@ export default function Home() {
         recipient: recipientTrimmed,
         mint: mint.trim(),
         amount: normalizedAmount,
-        riskAcknowledged: riskAck,
+        riskAcknowledged: selectedRpcWarning !== null && selectedRpcRiskAck,
         onStage: setSendStage,
         onPending: storePendingSend
       });
       setReceipt(next);
     } catch (error) {
       if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
-      setSendError(
-        error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
-      );
+      if (error instanceof SendFlowError && error.code === 'permanent_delegate_risk') {
+        setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
+        setSelectedRpcRiskAckKey(null);
+      } else {
+        setSendError(
+          error instanceof SendFlowError ? error.message : 'The transfer could not be completed. No funds moved unless a signature is shown.'
+        );
+      }
     } finally {
       setSendStage(null);
     }

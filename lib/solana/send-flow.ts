@@ -138,7 +138,14 @@ function permanentDelegateFromExtensions(info: Record<string, unknown>): string 
     const name = (entry as Record<string, unknown>).extension ?? (entry as Record<string, unknown>).type;
     return name === "permanentDelegate" || name === "permanent_delegate";
   });
-  if (!extension || typeof extension !== "object") return null;
+  if (!extension || typeof extension !== "object") {
+    const undecodable = info.extensions.length === 0 || info.extensions.some((entry) => {
+      if (!entry || typeof entry !== "object") return false;
+      const name = (entry as Record<string, unknown>).extension ?? (entry as Record<string, unknown>).type;
+      return name === "unparseableExtension" || name === "unparseable_extension";
+    });
+    return undecodable ? undefined : null;
+  }
   const state = (extension as Record<string, unknown>).state;
   const stateRecord = state && typeof state === "object" ? state as Record<string, unknown> : {};
   const delegate = "delegate" in stateRecord
@@ -180,7 +187,8 @@ export async function fetchMintInfo(connection: Connection, mint: PublicKey, com
     if (rawAccount) {
       try {
         const decoded = unpackMint(mint, rawAccount, TOKEN_2022_PROGRAM_ID);
-        permanentDelegate = getPermanentDelegate(decoded)?.delegate.toBase58() ?? null;
+        const delegate = getPermanentDelegate(decoded)?.delegate;
+        permanentDelegate = delegate && delegate.toBytes().some((byte) => byte !== 0) ? delegate.toBase58() : null;
       } catch {
         permanentDelegate = undefined;
       }
