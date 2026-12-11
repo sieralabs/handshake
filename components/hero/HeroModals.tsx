@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { WATCHLIST_TOKENS } from '../../lib/handshake-content';
-import { copyTextSafe, shorten } from '../../lib/format';
+import { copyTextSafe, isValidMintFormat, shorten } from '../../lib/format';
 
 interface HowItWorksModalProps {
   open: boolean;
@@ -11,32 +11,44 @@ interface HowItWorksModalProps {
 }
 
 export function HowItWorksModal({ open, onClose, onInspectMint }: HowItWorksModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  if (!open) return null;
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      if (!dialog.open) dialog.showModal();
+      closeBtnRef.current?.focus();
+    } else if (dialog.open) {
+      dialog.close();
+      returnFocusRef.current?.focus();
+    }
+  }, [open]);
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="how-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="how-modal-title"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <dialog
+      ref={dialogRef}
+      className="modal-dialog how-modal"
+      aria-labelledby="how-modal-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+    >
+      {open && (
+        <div className="modal-inner">
         <div className="how-modal-head">
           <div>
             <h2 id="how-modal-title">how handshake works</h2>
             <p>inspect, verify bytes, or wire metered pre-sign trust from your own wallet.</p>
           </div>
-          <button type="button" className="modal-close-btn" aria-label="Close modal" onClick={onClose}>
+          <button ref={closeBtnRef} type="button" className="modal-close-btn" aria-label="Close modal" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -92,7 +104,8 @@ export function HowItWorksModal({ open, onClose, onInspectMint }: HowItWorksModa
           </article>
         </div>
       </div>
-    </div>
+      )}
+    </dialog>
   );
 }
 
@@ -105,9 +118,13 @@ interface SearchMintModalProps {
 export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModalProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
-  const trimmed = query.trim().toLowerCase();
+  const rawTrimmed = query.trim();
+  const trimmed = rawTrimmed.toLowerCase();
   const matches = WATCHLIST_TOKENS.filter(
     (t) =>
       !trimmed ||
@@ -115,16 +132,28 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
       t.name.toLowerCase().includes(trimmed) ||
       t.mint.toLowerCase().includes(trimmed)
   );
-  const looksLikeMint = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(query.trim());
+  const looksLikeMint = rawTrimmed.length > 0 && isValidMintFormat(rawTrimmed);
+  const base58Candidate = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(rawTrimmed);
 
   useEffect(() => {
-    if (!open) return;
-    setSelectedIndex(0);
-    const id = window.setTimeout(() => inputRef.current?.focus(), 20);
-    return () => window.clearTimeout(id);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      setSelectedIndex(0);
+      if (!dialog.open) dialog.showModal();
+      const id = window.setTimeout(() => inputRef.current?.focus(), 20);
+      return () => window.clearTimeout(id);
+    } else if (dialog.open) {
+      dialog.close();
+      returnFocusRef.current?.focus();
+    }
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open || looksLikeMint || matches.length === 0) return;
+    rowRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [open, looksLikeMint, matches.length, selectedIndex]);
 
   const choose = (mint: string) => {
     onSelectMint(mint);
@@ -132,29 +161,33 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
   };
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="search-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Search tokens and mints"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            onClose();
-          } else if (e.key === 'ArrowDown' && matches.length > 0) {
-            e.preventDefault();
-            setSelectedIndex((prev) => (prev + 1) % matches.length);
-          } else if (e.key === 'ArrowUp' && matches.length > 0) {
-            e.preventDefault();
-            setSelectedIndex((prev) => (prev - 1 + matches.length) % matches.length);
-          } else if (e.key === 'Enter') {
-            e.preventDefault();
-            if (looksLikeMint) choose(query.trim());
-            else if (matches[selectedIndex]) choose(matches[selectedIndex].mint);
-          }
-        }}
-      >
+    <dialog
+      ref={dialogRef}
+      className="modal-dialog search-modal"
+      aria-label="Search tokens and mints"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === dialogRef.current) onClose();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowDown' && matches.length > 0 && e.target === inputRef.current) {
+          e.preventDefault();
+          setSelectedIndex((prev) => (prev + 1) % matches.length);
+        } else if (e.key === 'ArrowUp' && matches.length > 0 && e.target === inputRef.current) {
+          e.preventDefault();
+          setSelectedIndex((prev) => (prev - 1 + matches.length) % matches.length);
+        } else if (e.key === 'Enter' && e.target === inputRef.current) {
+          e.preventDefault();
+          if (looksLikeMint) choose(rawTrimmed);
+          else if (matches[selectedIndex]) choose(matches[selectedIndex].mint);
+        }
+      }}
+    >
+      {open && (
+        <div className="modal-inner">
         <div className="search-input-shell">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
@@ -193,10 +226,10 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
 
         <div className="search-results-list">
           {looksLikeMint && (
-            <button type="button" className="search-row is-active" onClick={() => choose(query.trim())}>
+            <button type="button" className="search-row is-active" onClick={() => choose(rawTrimmed)}>
               <div>
                 <strong>Inspect pasted mint</strong>
-                <small>{query.trim()}</small>
+                <small>{rawTrimmed}</small>
               </div>
               <span className="ember-tag">inspect →</span>
             </button>
@@ -205,6 +238,9 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
           {matches.map((item, idx) => (
             <button
               key={item.mint}
+              ref={(el) => {
+                rowRefs.current[idx] = el;
+              }}
               type="button"
               className={`search-row ${idx === selectedIndex && !looksLikeMint ? 'is-active' : ''}`}
               onClick={() => choose(item.mint)}
@@ -213,7 +249,9 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
                 <strong>
                   {item.name} <span>${item.symbol}</span>
                 </strong>
-                <small>{shorten(item.mint)} · {item.authorities}</small>
+                <small>
+                  {shorten(item.mint)} · {item.authorities}
+                </small>
               </div>
               <span className={`verdict-chip chip-${item.category}`}>{item.verdictLabel}</span>
             </button>
@@ -221,7 +259,11 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
 
           {!looksLikeMint && matches.length === 0 && (
             <div className="search-empty">
-              <p>no matching preset. paste a canonical 32-44 char base58 mint address to run a live lookup.</p>
+              <p>
+                {base58Candidate
+                  ? 'malformed or non-canonical solana mint address. check the address and retry.'
+                  : 'no matching preset. paste a canonical 32-44 char base58 mint address to run a live lookup.'}
+              </p>
               <button
                 type="button"
                 className="mini-btn"
@@ -245,6 +287,7 @@ export function SearchMintModal({ open, onClose, onSelectMint }: SearchMintModal
           </span>
         </div>
       </div>
-    </div>
+      )}
+    </dialog>
   );
 }

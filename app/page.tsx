@@ -38,6 +38,10 @@ export default function Home() {
   resetSendRef.current = splSend.resetSend;
 
   const inspectMint = (targetMint: string) => {
+    const trimmed = targetMint.trim();
+    if (trimmed !== inspection.mintRef.current) {
+      inspection.invalidateInspection();
+    }
     inspection.setMint(targetMint);
     void inspection.runInspection(targetMint);
   };

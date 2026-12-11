@@ -263,12 +263,12 @@ export function SignalCardPanel({
             </div>
           </div>
           <div className="data-attribution-strip">
-            <div className="data-attribution-marks">
-              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" aria-label="CoinGecko API">
+            <div className="data-attribution-marks" aria-hidden="true">
+              <span>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/coingecko-dark.png" alt="CoinGecko" height={20} />
-              </a>
-              <span className="attr-sep" aria-hidden="true">×</span>
+                <img src="/brand/coingecko-dark.png" alt="" height={20} />
+              </span>
+              <span className="attr-sep">×</span>
               <span className="solana-inline-mark">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/brand/solana-mark.png" alt="" width={14} height={14} />

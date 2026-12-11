@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import './faq-footer.css';
 import { FAQS } from '../../lib/handshake-content';
@@ -12,6 +12,21 @@ interface TeamsAndFaqFooterProps {
 export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) {
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0].q);
   const [moreOpen, setMoreOpen] = useState(false);
+  const sheetDialogRef = useRef<HTMLDialogElement | null>(null);
+  const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
+  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const dialog = sheetDialogRef.current;
+    if (!dialog) return;
+    if (moreOpen) {
+      if (!dialog.open) dialog.showModal();
+      sheetCloseRef.current?.focus();
+    } else if (dialog.open) {
+      dialog.close();
+      moreBtnRef.current?.focus();
+    }
+  }, [moreOpen]);
 
   return (
     <>
@@ -108,12 +123,23 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
         </div>
       </footer>
 
-      {moreOpen && (
-        <div className="dock-sheet-backdrop" role="presentation" onClick={() => setMoreOpen(false)}>
-          <div className="dock-sheet" role="dialog" aria-label="More navigation links" onClick={(e) => e.stopPropagation()}>
+      <dialog
+        ref={sheetDialogRef}
+        className="dock-sheet"
+        aria-label="More navigation links"
+        onCancel={(e) => {
+          e.preventDefault();
+          setMoreOpen(false);
+        }}
+        onClick={(e) => {
+          if (e.target === sheetDialogRef.current) setMoreOpen(false);
+        }}
+      >
+        {moreOpen && (
+          <div className="dock-sheet-inner">
             <div className="dock-sheet-head">
               <strong>more on handshake</strong>
-              <button type="button" className="mini-btn" onClick={() => setMoreOpen(false)}>
+              <button ref={sheetCloseRef} type="button" className="mini-btn" onClick={() => setMoreOpen(false)}>
                 close
               </button>
             </div>
@@ -146,8 +172,8 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
               </a>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
 
       <nav className="mobile-dock" aria-label="Mobile quick navigation">
         <a href="#check" className="dock-tab">
@@ -177,7 +203,13 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
           </svg>
           <span>pricing</span>
         </a>
-        <button type="button" className="dock-tab" onClick={() => setMoreOpen((v) => !v)} aria-expanded={moreOpen}>
+        <button
+          ref={moreBtnRef}
+          type="button"
+          className="dock-tab"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+        >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="4" width="6" height="6" rx="1.5" />
             <rect x="14" y="4" width="6" height="6" rx="1.5" />
