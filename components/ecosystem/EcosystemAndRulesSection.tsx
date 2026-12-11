@@ -75,12 +75,12 @@ export function EcosystemAndRulesSection() {
       <section className="surfaces-section" id="surfaces" aria-labelledby="surfaces-heading">
         <div className="section-intro">
           <div>
-            <p className="section-label">03 · COINGECKO × HELIUS × SOLANA</p>
-            <h2 id="surfaces-heading">three verified telemetry surfaces.</h2>
+            <p className="section-label">03 · COINGECKO × SOLANA × SUPERTEAM</p>
+            <h2 id="surfaces-heading">built for the superteam × coingecko track.</h2>
           </div>
           <p className="section-helper">
-            built cleanly on official coingecko market endpoints, helius das authorities, and non-custodial solana
-            wallet signatures.
+            powered directly by coingecko market endpoints, solana on-chain authority verification, and non-custodial
+            wallet execution.
           </p>
         </div>
 
@@ -92,11 +92,11 @@ export function EcosystemAndRulesSection() {
                 {surface.badge === 'coingecko-api' ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src="/brand/coingecko-dark.png" alt="CoinGecko" height={18} />
-                ) : surface.badge === 'solana-tx-guard' ? (
+                ) : surface.badge === 'solana-rpc' ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src="/brand/solana-mark.png" alt="Solana" width={18} height={18} />
                 ) : (
-                  <span className="helius-pill">Helius RPC</span>
+                  <span className="superteam-pill">Superteam Track</span>
                 )}
               </div>
               <h3>{surface.title}</h3>

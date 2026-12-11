@@ -4,10 +4,8 @@
   z-index: 40;
   margin: 0 -28px;
   padding: 0 28px;
-  border-bottom: 1px solid var(--line-hair);
-  background: rgba(18, 14, 11, 0.84);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--control-line);
+  background: #120e0b;
 }
 
 .topbar {

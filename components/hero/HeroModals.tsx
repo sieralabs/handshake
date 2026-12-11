@@ -61,7 +61,7 @@ export function HowItWorksModal({ open, onClose, onInspectMint }: HowItWorksModa
             </div>
             <h3>inspect any mint</h3>
             <p>
-              cross-check canonical solana mints across coingecko market telemetry and helius on-chain asset authorities.
+              cross-check canonical solana mints across coingecko market telemetry and solana on-chain authorities.
             </p>
             <a
               href="#check"

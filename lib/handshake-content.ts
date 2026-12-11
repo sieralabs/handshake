@@ -40,7 +40,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     authorities: 'Mint & Freeze revoked',
     verdictLabel: 'Genuine',
     expectedScore: 100,
-    scoreNote: 'Full CoinGecko + Helius parity',
+    scoreNote: 'Full CoinGecko + Solana parity',
     trend: [24, 26, 25, 29, 31, 30, 35, 38, 36, 41],
     ruleSummary: 'Fixed supply, zero freeze control, canonical CoinGecko Solana match.'
   },
@@ -68,7 +68,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     expectedScore: 100,
     scoreNote: 'Revoked authorities',
     trend: [42, 41, 44, 43, 47, 49, 48, 52, 51, 55],
-    ruleSummary: 'Cross-checked via CoinGecko contract lookup and Helius DAS metadata.'
+    ruleSummary: 'Cross-checked via CoinGecko contract lookup and Solana authority metadata.'
   },
   {
     mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
@@ -122,7 +122,7 @@ export interface VerificationRuleRow {
 export const VERIFICATION_RULES: readonly VerificationRuleRow[] = [
   {
     signal: 'Canonical & Revoked Authorities',
-    condition: 'mintAuthority === null && freezeAuthority === null across Helius DAS',
+    condition: 'mintAuthority === null && freezeAuthority === null across Solana on-chain state',
     impact: '100 · Genuine',
     guardAction: 'Clean pass — wallet signs immediately after byte verification',
     statusTag: 'verified'
@@ -188,17 +188,17 @@ export const ECOSYSTEM_SURFACES: readonly EcosystemSurface[] = [
     badge: 'coingecko-api'
   },
   {
-    step: '02 · ON-CHAIN EVIDENCE',
-    title: 'Helius DAS & Mainnet Verifier',
-    subtitle: 'Mint/freeze authority extraction & billing settlement',
-    endpoints: ['RPC getAsset(id: mint)', 'RPC getTokenLargestAccounts', 'RPC getTransaction (USDC settle)'],
+    step: '02 · SOLANA ON-CHAIN',
+    title: 'Solana Authority & Settlement Verifier',
+    subtitle: 'Mint/freeze authority extraction & Mainnet USDC billing',
+    endpoints: ['Solana getAsset / Mint State', 'RPC getTokenLargestAccounts', 'RPC getTransaction (USDC settle)'],
     detail:
       'Queries real Solana mint & freeze authorities, decimals, supply, top-10 concentration, and verifies Mainnet USDC checkout signatures.',
-    badge: 'helius-rpc'
+    badge: 'solana-rpc'
   },
   {
-    step: '03 · EXECUTION GUARDRAIL',
-    title: 'Wallet Standard & Token-2022 Guard',
+    step: '03 · SUPERTEAM GUARDRAIL',
+    title: 'Wallet Standard & Token-2022 Safety',
     subtitle: 'Zero-custody transfer builder & Ed25519 SIWS API auth',
     endpoints: [
       'verifyPreparedTransactionMessage()',
@@ -207,7 +207,7 @@ export const ECOSYSTEM_SURFACES: readonly EcosystemSurface[] = [
     ],
     detail:
       'Validates Token-2022 permanentDelegate and scaled UI extensions live before wallet signing, plus cryptographic wallet sessions on /dashboard.',
-    badge: 'solana-tx-guard'
+    badge: 'superteam-track'
   }
 ];
 
@@ -315,15 +315,15 @@ export const PRICING: readonly PricingTier[] = [
 export const FAQS = [
   {
     q: 'What does Handshake verify before I sign?',
-    a: 'Handshake resolves the canonical Solana mint address, checks it against our known-lookalike registry, cross-checks CoinGecko market data and top holders, and verifies Helius on-chain mint/freeze authorities plus Token-2022 dangerous extensions.'
+    a: 'Handshake resolves the canonical Solana mint address, checks it against our known-lookalike registry, cross-checks CoinGecko market data and top holders, and verifies Solana on-chain mint/freeze authorities plus Token-2022 dangerous extensions.'
   },
   {
     q: 'Does Handshake create or sign a transaction?',
     a: 'Inspection is read-only. In Send mode Handshake builds an SPL transfer to the exact recipient you typed, compares every compiled message byte, and lets only your wallet sign it; Handshake never holds keys. Caution or Unknown results require an explicit confirmation before signing. In Receive mode it formats a standard Solana Pay URI.'
   },
   {
-    q: 'How are CoinGecko API and Helius used?',
-    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, 7-day price history, and on-chain holder distribution fallback. Helius provides on-chain mint/freeze authority status, supply, decimals, and largest-account concentration. When neither returns holder data, the card states so explicitly.'
+    q: 'How are CoinGecko API and Solana used?',
+    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, 7-day price history, and on-chain holder distribution fallback. Solana on-chain queries provide mint/freeze authority status, supply, decimals, Token-2022 extensions, Ed25519 SIWS login, and Mainnet USDC billing.'
   },
   {
     q: 'Why does genuine USDC show Caution · 40?',

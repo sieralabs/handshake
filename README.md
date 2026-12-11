@@ -2,18 +2,18 @@
 
 <h1>Handshake</h1>
 
-<p><strong>Pre-sign token trust intelligence for Solana — calibrated risk signals, CoinGecko market context, Helius on-chain authority checks, and exact-byte SPL transfer guards before your wallet prompts to sign.</strong></p>
+<p><strong>Pre-sign token trust intelligence for Solana — calibrated risk signals, CoinGecko market context, Solana on-chain authority checks, and exact-byte SPL transfer guards before your wallet prompts to sign.</strong></p>
 
 <p>
-  <a href="https://handshake.sieralabs.com"><img src="https://img.shields.io/badge/Live_App-handshake.sieralabs.com-5eead4?style=for-the-badge" alt="Live App" /></a>
+  <a href="https://handshake.sieralabs.com"><img src="https://img.shields.io/badge/Live_App-handshake.sieralabs.com-ff9640?style=for-the-badge" alt="Live App" /></a>
   <a href="https://handshake.sieralabs.com/dashboard"><img src="https://img.shields.io/badge/Console-SIWS_%2B_USDC_Billing-9945FF?style=for-the-badge" alt="Developer Console" /></a>
-  <a href="https://handshake.sieralabs.com/api/health"><img src="https://img.shields.io/badge/API_Health-Live_JSON-10b981?style=for-the-badge" alt="API Health" /></a>
+  <a href="https://handshake.sieralabs.com/api/health"><img src="https://img.shields.io/badge/API_Health-Live_JSON-8fbf8f?style=for-the-badge" alt="API Health" /></a>
 </p>
 
 <p>
   <a href="https://www.coingecko.com/en/api"><img src="https://img.shields.io/badge/Data-CoinGecko_API-8DC63F?style=flat-square&logo=coingecko&logoColor=white" alt="CoinGecko API" /></a>
   <a href="https://solana.com"><img src="https://img.shields.io/badge/Solana-Mainnet_USDC_%2B_SPL_Token--2022-9945FF?style=flat-square&logo=solana&logoColor=white" alt="Solana" /></a>
-  <a href="https://www.helius.dev/"><img src="https://img.shields.io/badge/On--Chain-Helius_RPC_%26_DAS-f97316?style=flat-square" alt="Helius" /></a>
+  <a href="https://superteam.fun"><img src="https://img.shields.io/badge/Track-Superteam_x_CoinGecko-ff9640?style=flat-square" alt="Superteam x CoinGecko Track" /></a>
   <a href="#verify--tests"><img src="https://img.shields.io/badge/Tests-81_Vitest_%2B_8_Smoke_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16_+_TypeScript-3178c6?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" /></a>
@@ -36,7 +36,7 @@
 
 > *"Paste any canonical Solana mint before tokens move. Handshake cross-checks exact-mint lookalike registries, CoinGecko market & holder context, and Helius authority state—then builds a byte-verified SPL transfer that refuses unacknowledged risks."*
 
-Built by **SIERA Labs**, **Handshake** pairs real-time CoinGecko market intelligence and Helius on-chain asset proofs with an exact-byte SPL / Token-2022 transfer guard, cryptographic Wallet Standard & Ed25519 SIWS authentication, and metered Mainnet USDC API billing.
+Built by **SIERA Labs** for the **Superteam × CoinGecko Trading Track**, **Handshake** pairs real-time CoinGecko market intelligence and Solana on-chain authority proofs with an exact-byte SPL / Token-2022 transfer guard, cryptographic Wallet Standard & Ed25519 SIWS authentication, and metered Mainnet USDC API billing.
 
 | Verification Capability | DEX Screeners & Price Trackers | Standard Wallet Confirm Dialogs | Handshake (SIERA Labs) |
 | :--- | :--- | :--- | :--- |
@@ -116,8 +116,8 @@ Solana powers authentication, on-chain asset verification, byte-verified transac
    - **Mainnet-Beta SPL USDC Checkout:** Upgrades build a client-signed Solana Mainnet transfer (`CreateAssociatedTokenAccountIdempotent` + `TransferChecked` + `Memo`) for **Mainnet USDC (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`)** bound to a unique `handshake:<intent_id>` memo.
    - **Strict On-Chain Receipt Verification:** [`verifyUsdcTransferOnChain`](server/lib/billing/usdc-verify.ts) confirms signer ownership, exact memo match, and net treasury ATA balance delta by `accountIndex` (supporting off-curve PDA treasuries and single-use signature replay protection).
 
-2. **Helius On-Chain Authority & Holder Evidence ([`lib/signal-card.ts`](lib/signal-card.ts)):**
-   - Queries `getAsset` and `getTokenLargestAccounts` to determine whether Mint Authority and Freeze Authority are active or revoked, compute Top-10 holder concentration, and cross-check the curated lookalike registry ([`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md)).
+2. **Solana On-Chain Authority & Holder Evidence ([`lib/signal-card.ts`](lib/signal-card.ts)):**
+   - Queries Solana asset metadata and largest token accounts (`getAsset`, `getTokenLargestAccounts`) to determine whether Mint Authority and Freeze Authority are active or revoked, compute Top-10 holder concentration, and cross-check the curated lookalike registry ([`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md)).
 
 3. **Exact-Byte SPL / Token-2022 Transfer Guard ([`lib/solana/send-flow.ts`](lib/solana/send-flow.ts), [`lib/solana/transfer.ts`](lib/solana/transfer.ts)):**
    - Connects explicitly via Wallet Standard ([`lib/solana/wallet.ts`](lib/solana/wallet.ts)), supports SPL Token and Token-2022 (`transferChecked`), refuses scaled/interest-bearing display mints and non-wallet recipients (mints/ATAs/programs), surfaces active Token-2022 `permanentDelegate` extensions for explicit confirmation, verifies the signed message matches the built transaction **byte-for-byte** before submission, and prevents duplicate sends with Web Locks + persisted pending reconciliation.
@@ -253,5 +253,5 @@ npm run e2e                   # Playwright browser E2E suite (CI runs against pr
 ---
 
 <p align="center">
-  Built by <a href="https://github.com/sieralabs"><strong>SIERA Labs</strong></a> · Powered by <a href="https://www.coingecko.com/en/api"><strong>CoinGecko API</strong></a>, <a href="https://solana.com"><strong>Solana</strong></a> &amp; <a href="https://www.helius.dev/"><strong>Helius</strong></a> · Released under the <a href="LICENSE">MIT License</a>.
+  Built by <a href="https://github.com/sieralabs"><strong>SIERA Labs</strong></a> for <a href="https://superteam.fun"><strong>Superteam</strong></a> · Powered by <a href="https://www.coingecko.com/en/api"><strong>CoinGecko API</strong></a> &amp; <a href="https://solana.com"><strong>Solana</strong></a> · Released under the <a href="LICENSE">MIT License</a>.
 </p>

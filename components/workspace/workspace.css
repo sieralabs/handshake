@@ -228,6 +228,9 @@
 .read-only {
   min-height: 43px;
   padding: 11px 13px;
+  border: 1px solid var(--line-hair);
+  border-radius: 12px;
+  background: var(--char-900);
   color: var(--ink);
   font: 500 12px var(--mono);
   display: flex;
@@ -413,12 +416,45 @@ select {
 }
 
 @media (max-width: 760px) {
+  .workspace {
+    padding: 28px 0 36px;
+  }
+
   .section-intro {
     display: block;
   }
 
+  .workspace-grid {
+    gap: 24px;
+  }
+
   .form-card {
     padding: 20px 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .card-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .address-field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .address-field input,
+  .address-field.has-clear input {
+    padding-right: 13px;
+  }
+
+  .field-actions {
+    position: static;
+    justify-content: flex-end;
   }
 }
 

@@ -38,7 +38,7 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
         <div className="hero-copy-col">
           <p className="hero-kicker">
             <span className="eyebrow-dot" />
-            pre-sign verification · solana mainnet
+            superteam × coingecko trading track · solana mainnet
           </p>
 
           <h1>
@@ -48,8 +48,8 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
           </h1>
 
           <p className="hero-subtitle">
-            cross-check coingecko market context, helius mint &amp; freeze authorities, and exact-byte spl transfer
-            guards before approving any solana transaction.
+            cross-check coingecko market context, solana on-chain mint &amp; freeze authorities, and exact-byte spl
+            transfer guards before approving any transaction.
           </p>
 
           <div className="hero-cta-row">
@@ -61,8 +61,8 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
             </button>
           </div>
 
-          <div className="hero-sponsors-strip" aria-label="Integrated infrastructure partners">
-            <span className="sponsors-label">live sources</span>
+          <div className="hero-sponsors-strip" aria-label="Integrated ecosystem partners">
+            <span className="sponsors-label">powered by</span>
             <a
               href="https://www.coingecko.com/en/api"
               target="_blank"
@@ -73,15 +73,25 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
               <img src="/brand/coingecko-mark.svg" alt="" width={16} height={16} />
               <span>CoinGecko API</span>
             </a>
-            <span className="sponsor-badge">
+            <a
+              href="https://solana.com"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="sponsor-badge"
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/solana-mark.png" alt="" width={15} height={15} />
-              <span>Solana SPL &amp; Token-2022</span>
-            </span>
-            <span className="sponsor-badge">
-              <i className="helius-dot" aria-hidden="true" />
-              <span>Helius DAS RPC</span>
-            </span>
+              <span>Solana Mainnet</span>
+            </a>
+            <a
+              href="https://superteam.fun"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="sponsor-badge"
+            >
+              <i className="superteam-dot" aria-hidden="true" />
+              <span>Superteam Track</span>
+            </a>
           </div>
         </div>
       </div>

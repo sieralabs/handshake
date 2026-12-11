@@ -118,7 +118,7 @@ a.sponsor-badge:hover {
   color: var(--cream-50);
 }
 
-.helius-dot {
+.superteam-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -518,12 +518,12 @@ a.sponsor-badge:hover {
 @media (max-width: 640px) {
   .hero-banner {
     min-height: auto;
-    padding: 150px 20px 58px;
+    padding: 136px 18px 28px;
     border-radius: 22px;
   }
 
   .hero-art-img {
-    height: 190px;
+    height: 175px;
     object-position: center 32%;
   }
 
@@ -532,7 +532,7 @@ a.sponsor-badge:hover {
   }
 
   .featured-spotlight {
-    margin: -24px 0 0;
+    margin: 14px 0 0;
     padding: 16px;
   }
 

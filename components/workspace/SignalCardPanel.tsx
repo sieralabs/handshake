@@ -114,7 +114,7 @@ export function SignalCardPanel({
                 <span className="lane-num">01</span>
                 <div>
                   <strong>Token Identity &amp; Symbol Match</strong>
-                  <p>Cross-checks CoinGecko token registry against Helius DAS on-chain metadata &amp; lookalike entries.</p>
+                  <p>Cross-checks CoinGecko token registry against Solana on-chain metadata &amp; lookalike entries.</p>
                 </div>
               </div>
               <div className="lane-item">
@@ -127,7 +127,7 @@ export function SignalCardPanel({
               <div className="lane-item">
                 <span className="lane-num">03</span>
                 <div>
-                  <strong>Helius On-Chain Authorities</strong>
+                  <strong>Solana On-Chain Authorities</strong>
                   <p>Checks Mint Authority, Freeze Authority, Token-2022 permanent delegates, and top-10 concentration.</p>
                 </div>
               </div>
@@ -155,7 +155,7 @@ export function SignalCardPanel({
       {checking && (
         <div className="loading-line">
           <span className="spinner" />
-          <span>Querying CoinGecko market context and Helius on-chain asset evidence…</span>
+          <span>Querying CoinGecko market context and Solana on-chain evidence…</span>
         </div>
       )}
 
@@ -203,7 +203,7 @@ export function SignalCardPanel({
               </div>
             </div>
 
-            <div className="score-badge" title="Trust score based on CoinGecko & Helius evidence">
+            <div className="score-badge" title="Trust score based on CoinGecko & Solana evidence">
               <div className="score-ring">
                 <svg width="50" height="50" viewBox="0 0 50 50">
                   <circle cx="25" cy="25" r={ringRadius} fill="none" stroke="rgba(243, 245, 248, 0.1)" strokeWidth="4.5" />
@@ -272,7 +272,7 @@ export function SignalCardPanel({
               <span className="solana-inline-mark">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/brand/solana-mark.png" alt="" width={14} height={14} />
-                <span>Helius Solana RPC</span>
+                <span>Solana Mainnet RPC</span>
               </span>
             </div>
             <p className="data-attribution">
@@ -280,7 +280,7 @@ export function SignalCardPanel({
               <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
                 CoinGecko
               </a>
-              ; on-chain evidence by Helius.
+              ; on-chain evidence via Solana RPC.
             </p>
           </div>
 

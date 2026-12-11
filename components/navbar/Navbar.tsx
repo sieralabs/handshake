@@ -85,7 +85,7 @@ export function Navbar({ wallet, connecting, onConnect, onOpenSearch, onOpenHowI
                     <small>Authority deductions &amp; 5 fail-closed signal states</small>
                   </a>
                   <a href="#surfaces" role="menuitem" onClick={() => setOpenMenu(null)}>
-                    <strong>CoinGecko × Helius Stack</strong>
+                    <strong>CoinGecko × Solana Stack</strong>
                     <small>Live endpoints &amp; Token-2022 permanent delegate checks</small>
                   </a>
                   <button
@@ -121,7 +121,11 @@ export function Navbar({ wallet, connecting, onConnect, onOpenSearch, onOpenHowI
               </button>
               {openMenu === 'providers' && (
                 <div className="nav-dropdown-panel" role="menu">
-                  <div className="dropdown-caption">RESOURCES &amp; SOURCE</div>
+                  <div className="dropdown-caption">COINGECKO × SOLANA × SUPERTEAM</div>
+                  <a href="#surfaces" role="menuitem" onClick={() => setOpenMenu(null)}>
+                    <strong>Ecosystem Stack</strong>
+                    <small>CoinGecko API telemetry &amp; Solana settlement architecture</small>
+                  </a>
                   <Link href="/dashboard" role="menuitem" onClick={() => setOpenMenu(null)}>
                     <strong>Developer Console</strong>
                     <small>Solflare SIWS keys &amp; Mainnet USDC billing</small>
