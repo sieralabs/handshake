@@ -212,7 +212,7 @@ export function SignalCardPanel({
                     cy="25"
                     r={ringRadius}
                     fill="none"
-                    stroke={state === 'genuine' ? '#5eead4' : state === 'risk' ? '#fb7185' : state === 'caution' ? '#f5b963' : '#7b828d'}
+                    stroke={state === 'genuine' ? '#8fbf8f' : state === 'risk' ? '#d97a6c' : state === 'caution' ? '#ffb366' : '#a2937f'}
                     strokeWidth="4.5"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -262,13 +262,27 @@ export function SignalCardPanel({
               <strong>{formatUsd(result?.market?.volume24hUsd)}</strong>
             </div>
           </div>
-          <p className="data-attribution">
-            Market and holder data by{' '}
-            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
-              CoinGecko
-            </a>
-            ; on-chain evidence by Helius.
-          </p>
+          <div className="data-attribution-strip">
+            <div className="data-attribution-marks">
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" aria-label="CoinGecko API">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/coingecko-dark.png" alt="CoinGecko" height={20} />
+              </a>
+              <span className="attr-sep" aria-hidden="true">×</span>
+              <span className="solana-inline-mark">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/solana-mark.png" alt="" width={14} height={14} />
+                <span>Helius Solana RPC</span>
+              </span>
+            </div>
+            <p className="data-attribution">
+              Market and holder data by{' '}
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+                CoinGecko
+              </a>
+              ; on-chain evidence by Helius.
+            </p>
+          </div>
 
           {sparklineGeometry && (() => {
             const trendSummary = describeSparkline(sparklineGeometry);
@@ -289,7 +303,7 @@ export function SignalCardPanel({
                 >
                   <polyline
                     fill="none"
-                    stroke="#5eead4"
+                    stroke="#8fbf8f"
                     strokeWidth="2"
                     strokeLinejoin="round"
                     strokeLinecap="round"

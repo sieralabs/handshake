@@ -553,8 +553,15 @@ export function DashboardClient() {
       <header className="dash-header">
         <div className="dash-brand-row">
           <Link className="dash-logo" href="/">
-            <span className="dash-logo-mark">h</span>
-            <span>handshake</span>
+            <span className="dash-logo-flame" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                <rect x="2" y="2" width="20" height="20" rx="6" fill="rgba(255,150,64,0.14)" stroke="rgba(255,150,64,0.65)" strokeWidth="1.4" />
+                <path d="M8.5 14.5L12 11L15.5 14.5M8.5 9.5H15.5" stroke="#ff9640" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <span>
+              handshake<span className="dash-logo-dot">.</span>
+            </span>
           </Link>
           <span className="dash-env-badge">Developer Console</span>
         </div>
@@ -575,7 +582,7 @@ export function DashboardClient() {
           Sign-In With Solana (Ed25519) · Mainnet USDC Billing
         </p>
         <h1>
-          API Keys &amp; <em>Usage Console.</em>
+          API keys &amp; <span className="dash-hero-accent">usage console.</span>
         </h1>
         <p className="dash-subtitle">
           Issue free Explorer keys, activate a 14-day Pro trial, inspect monthly request telemetry, or upgrade tiers

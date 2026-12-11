@@ -1,9 +1,12 @@
 'use client';
 
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Navbar } from '../components/navbar/Navbar';
 import { HeroSection } from '../components/hero/HeroSection';
+import { HowItWorksModal, SearchMintModal } from '../components/hero/HeroModals';
 import { WorkspaceSection } from '../components/workspace/WorkspaceSection';
+import { MarketExplorerSection } from '../components/explorer/MarketExplorerSection';
+import { EcosystemAndRulesSection } from '../components/ecosystem/EcosystemAndRulesSection';
 import { PricingSection } from '../components/pricing/PricingSection';
 import { TeamsAndFaqFooter } from '../components/faq-footer/TeamsAndFaqFooter';
 import { useWalletConnection } from '../hooks/useWalletConnection';
@@ -12,6 +15,8 @@ import { useSplSend } from '../hooks/useSplSend';
 
 export default function Home() {
   const resetSendRef = useRef<() => void>(() => {});
+  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const { wallet, connecting, walletError, connect } = useWalletConnection();
 
   const inspection = useMintInspection({
@@ -32,10 +37,21 @@ export default function Home() {
   });
   resetSendRef.current = splSend.resetSend;
 
+  const inspectMint = (targetMint: string) => {
+    inspection.setMint(targetMint);
+    void inspection.runInspection(targetMint);
+  };
+
   return (
     <main className="shell" id="top" data-legacy-empty="No blockchain lookup has run">
-      <Navbar wallet={wallet} connecting={connecting} onConnect={connect} />
-      <HeroSection />
+      <Navbar
+        wallet={wallet}
+        connecting={connecting}
+        onConnect={connect}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenHowItWorks={() => setHowItWorksOpen(true)}
+      />
+      <HeroSection onInspectMint={inspectMint} onOpenHowItWorks={() => setHowItWorksOpen(true)} />
       <WorkspaceSection
         mode={inspection.mode}
         recent={inspection.recent}
@@ -97,10 +113,7 @@ export default function Home() {
           inspection.setAmount(value);
           splSend.resetSend();
         }}
-        onInspect={(targetMint) => {
-          inspection.setMint(targetMint);
-          void inspection.runInspection(targetMint);
-        }}
+        onInspect={inspectMint}
         onClear={inspection.clear}
         onInputError={inspection.setInputError}
         onRecipientChange={(value) => {
@@ -121,8 +134,23 @@ export default function Home() {
         onImageError={() => inspection.setImgFailed(true)}
         onShare={() => void inspection.share()}
       />
+      <MarketExplorerSection onInspectMint={inspectMint} />
+      <EcosystemAndRulesSection />
       <PricingSection />
-      <TeamsAndFaqFooter />
+      <TeamsAndFaqFooter onOpenHowItWorks={() => setHowItWorksOpen(true)} />
+      <HowItWorksModal
+        open={howItWorksOpen}
+        onClose={() => setHowItWorksOpen(false)}
+        onInspectMint={inspectMint}
+      />
+      <SearchMintModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectMint={(mint) => {
+          inspectMint(mint);
+          document.getElementById('check')?.scrollIntoView({ behavior: 'smooth' });
+        }}
+      />
     </main>
   );
 }
