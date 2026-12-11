@@ -374,11 +374,13 @@ test.describe('Pricing', () => {
     const cards = pricing.locator('.pricing-card');
     await expect(cards).toHaveCount(3);
     await expect(cards.nth(0)).toContainText('Explorer');
-    await expect(cards.nth(0)).toContainText('$0');
+    await expect(cards.nth(0)).toContainText('0 USDC');
     await expect(cards.nth(1)).toContainText('Pro');
-    await expect(cards.nth(1)).toContainText('per month, billed monthly');
+    await expect(cards.nth(1)).toContainText('10 USDC');
+    await expect(cards.nth(1)).toContainText('per month');
     await expect(cards.nth(2)).toContainText('Institutional');
-    await expect(cards.nth(2)).toContainText('per month, billed monthly');
+    await expect(cards.nth(2)).toContainText('50 USDC');
+    await expect(cards.nth(2)).toContainText('per month');
   });
 
   test('keeps the mobile layout within the viewport', async ({ page }) => {

@@ -99,8 +99,17 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
             className="spotlight-cycle-btn"
             onClick={() => setSpotlightIdx((prev) => (prev + 1) % SPOTLIGHT_ORDER.length)}
             title="Cycle featured token check"
+            aria-label={`Cycle benchmark token (currently ${featured.name})`}
           >
-            {featured.symbol.slice(0, 3)}
+            {featured.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={featured.logoUrl} alt="" className="spotlight-token-img" />
+            ) : (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3l8 4v5c0 5-3.4 8.7-8 9.9-4.6-1.2-8-4.9-8-9.9V7l8-4z" />
+                <path d="M12 8v4m0 4h.01" />
+              </svg>
+            )}
           </button>
           <div className="spotlight-identity">
             <span className="spotlight-eyebrow">SAMPLE BENCHMARK · CLICK TO CYCLE</span>

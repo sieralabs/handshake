@@ -133,7 +133,7 @@ describe('HandshakeKeystore SIWS, API keys, and Mainnet USDC billing', () => {
     const intent = store.createBillingIntent(user.wallet, 'pro', 1_001_000);
     expect(intent.ok).toBe(true);
     if (!intent.ok) return;
-    expect(intent.data.amountAtomic).toBe(49_000_000);
+    expect(intent.data.amountAtomic).toBe(10_000_000);
     expect(intent.data.memo).toBe(`handshake:${intent.data.id}`);
 
     const txSig = '5'.repeat(64);
@@ -251,7 +251,7 @@ describe('HandshakeKeystore SIWS, API keys, and Mainnet USDC billing', () => {
       expectedSender: sender,
       treasury: pdaTreasury.toBase58(),
       usdcMint: USDC_MINT_MAINNET,
-      amountAtomic: 49_000_000,
+      amountAtomic: 10_000_000,
       expectedMemo: 'handshake:intent_1'
     });
     expect(verified).toEqual({ ok: true, blockTimeMs: 1_700_000_000_000 });

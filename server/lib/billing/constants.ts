@@ -48,8 +48,8 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
     rank: 2,
     rpmLimit: 300,
     monthlyQuota: 100_000,
-    amountAtomic: 49_000_000,
-    priceUsdc: 49,
+    amountAtomic: 10_000_000,
+    priceUsdc: 10,
     durationDays: 30,
     paid: true
   },
@@ -59,8 +59,8 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
     rank: 3,
     rpmLimit: 1_500,
     monthlyQuota: 2_000_000,
-    amountAtomic: 499_000_000,
-    priceUsdc: 499,
+    amountAtomic: 50_000_000,
+    priceUsdc: 50,
     durationDays: 30,
     paid: true
   }

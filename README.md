@@ -88,7 +88,7 @@ Built by **SIERA Labs** for the **Superteam × CoinGecko Trading Track**, **Hand
   <tr>
     <td width="50%">
       <a href="docs/screenshots/03-pricing-tiers.png"><img src="docs/screenshots/03-pricing-tiers.png" alt="API Pricing Tiers and CoinGecko × Helius Provenance" /></a>
-      <br /><sub><strong>3. Provenance &amp; API Access Tiers</strong> — Clear self-serve entry from Explorer (<code>$0</code>) and 14-day Pro Trial (<code>$0</code>) to Pro (<code>$49 USDC</code>) and Institutional (<code>$499 USDC</code>).</sub>
+      <br /><sub><strong>3. Provenance &amp; API Access Tiers</strong> — Clear self-serve entry from Explorer (<code>0 USDC</code>) and 14-day Pro Trial (<code>0 USDC</code>) to Pro (<code>10 USDC</code>) and Institutional (<code>50 USDC</code>).</sub>
     </td>
     <td width="50%">
       <a href="docs/screenshots/04-developer-console.png"><img src="docs/screenshots/04-developer-console.png" alt="Solflare Ed25519 SIWS Developer Console" /></a>
@@ -140,8 +140,8 @@ Public interactive inspection on `/` acts as an open trust wedge; trading bots, 
 | :--- | :--- | :--- | :--- | :--- |
 | **Explorer (`explorer`)** | `0 USDC` (Free) | `30 RPM` | `10,000 / month` | Instant self-serve key via Solflare/Phantom SIWS |
 | **Pro 14-Day Trial (`pro_trial`)** | `0 USDC` (14 days) | `300 RPM` | `100,000 / month` | One-time instant wallet-gated trial in `/dashboard` |
-| **Pro (`pro`)** | `49 USDC / mo` | `300 RPM` | `100,000 / month` | Mainnet USDC transfer (auto-upgrades active wallet keys) |
-| **Institutional (`institutional`)** | `499 USDC / mo` | `1,500 RPM` | `2,000,000 / month` | Mainnet USDC transfer (blocks lower-tier downgrades until term ends) |
+| **Pro (`pro`)** | `10 USDC / mo` | `300 RPM` | `100,000 / month` | Mainnet USDC transfer (auto-upgrades active wallet keys) |
+| **Institutional (`institutional`)** | `50 USDC / mo` | `1,500 RPM` | `2,000,000 / month` | Mainnet USDC transfer (blocks lower-tier downgrades until term ends) |
 
 > **Per-Wallet Metering & Capacity Protection:** API key rate limits and monthly quotas are enforced **per wallet** (`wallet_usage_monthly`) across key rotations, expired keys cannot be rotated (`409 api_key_expired`), and `GET /api/signal/:mint` checks `MAX_ACTIVE_LOOKUPS` capacity **before** committing quota.
 
