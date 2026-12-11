@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import './pricing.css';
 import { PRICING } from '../../lib/handshake-content';
 
@@ -17,8 +18,8 @@ export function PricingSection() {
           <p className="section-label">API ACCESS &amp; TIERS</p>
           <h2 id="pricing-title">Free to inspect. Paid for scale.</h2>
           <p className="section-helper">
-            Explorer and GET /api/signal/:mint (30 req/min) are live today. Self-serve developer dashboard &amp; USDC
-            API billing are rolling out next; Pro &amp; Institutional plans are early access via email.
+            Sign in with your Solana wallet in the Developer Console to issue Explorer keys, activate a 14-day Pro
+            trial, or upgrade via Mainnet USDC.
           </p>
         </div>
 
@@ -27,8 +28,8 @@ export function PricingSection() {
             <article key={tier.name} className={`pricing-card ${tier.featured ? 'featured' : ''}`}>
               <div className="pricing-card-top">
                 <h3>{tier.name}</h3>
-                <span className={`tier-badge ${tier.name === 'Explorer' ? 'tier-live' : 'tier-soon'}`}>
-                  {tier.name === 'Explorer' ? 'Live Now' : 'Early Access'}
+                <span className="tier-badge tier-live">
+                  {tier.name === 'Explorer' ? 'Free Tier' : tier.name === 'Pro' ? '14-Day Trial' : 'Mainnet USDC'}
                 </span>
               </div>
               <p className="pricing-price">
@@ -41,9 +42,9 @@ export function PricingSection() {
                   <li key={feature}>{feature}</li>
                 ))}
               </ul>
-              <a className={tier.featured ? 'team-btn-primary' : 'team-btn-secondary'} href={tier.cta.href}>
+              <Link className={tier.featured ? 'team-btn-primary' : 'team-btn-secondary'} href={tier.cta.href}>
                 {tier.cta.label}
-              </a>
+              </Link>
             </article>
           ))}
         </div>
