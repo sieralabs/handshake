@@ -51,6 +51,8 @@ interface SignalCardPanelProps {
   onClear: () => void;
 }
 
+const SAMPLE_CURL = 'curl -s https://handshake.sieralabs.com/api/signal/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
+
 export function SignalCardPanel({
   state,
   hasSignal,
@@ -77,9 +79,9 @@ export function SignalCardPanel({
   onClear
 }: SignalCardPanelProps) {
   return (
-    <div className={`result-card result-${state}`} aria-live="polite">
+    <div id="lanes" className={`result-card result-${state}`} aria-live="polite">
       <div className="result-top">
-        <span className="result-step">02 / SIGNAL CARD</span>
+        <span className="result-step">SIGNAL REPORT</span>
         <span className={`result-state ${freshnessStateClass}`}>
           <span className="state-dot" />
           {checking ? 'Inspecting…' : hasSignal ? freshLabel : 'Standby'}
@@ -93,27 +95,53 @@ export function SignalCardPanel({
             <div>
               <strong>Ready to inspect a Solana mint</strong>
               <p>
-                Paste a mint address or click a sample token on the left. Handshake checks identity, market depth, and
+                Paste a mint address or select a sample on the left. Handshake checks identity, market depth, and
                 on-chain authorities.
               </p>
             </div>
           </div>
+
           <div className="empty-lanes">
             <p className="empty-lanes-title">Three verification lanes</p>
             <div className="lane-grid">
               <div className="lane-item">
-                <strong>1. Token Identity &amp; Symbol Match</strong>
-                <p>Cross-checks CoinGecko token registry against Helius DAS on-chain metadata.</p>
+                <span className="lane-num">01</span>
+                <div>
+                  <strong>Token Identity &amp; Symbol Match</strong>
+                  <p>Cross-checks CoinGecko token registry against Helius DAS on-chain metadata &amp; lookalike entries.</p>
+                </div>
               </div>
               <div className="lane-item">
-                <strong>2. CoinGecko Market Context</strong>
-                <p>Inspects USD price, 24h change, market cap, 24h volume, and 7-day trend.</p>
+                <span className="lane-num">02</span>
+                <div>
+                  <strong>CoinGecko Market Context</strong>
+                  <p>Inspects live USD price, 24h change, market cap, 24h volume, and 7-day trend.</p>
+                </div>
               </div>
               <div className="lane-item">
-                <strong>3. Helius On-Chain Authorities</strong>
-                <p>Checks Mint Authority, Freeze Authority, decimals, supply, and top-10 concentration.</p>
+                <span className="lane-num">03</span>
+                <div>
+                  <strong>Helius On-Chain Authorities</strong>
+                  <p>Checks Mint Authority, Freeze Authority, Token-2022 permanent delegates, and top-10 concentration.</p>
+                </div>
               </div>
             </div>
+          </div>
+
+          <div className="api-snippet-box">
+            <div className="api-snippet-head">
+              <span>Public Signal API · 30 req/min</span>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={async () => {
+                  if (await copyTextSafe(SAMPLE_CURL)) onMarkCopied('curl');
+                }}
+              >
+                {copiedKey === 'curl' ? 'Copied ✓' : 'Copy cURL'}
+              </button>
+            </div>
+            <code>GET /api/signal/:mint</code>
           </div>
         </>
       )}
@@ -178,7 +206,7 @@ export function SignalCardPanel({
                     cy="25"
                     r={ringRadius}
                     fill="none"
-                    stroke={state === 'genuine' ? '#146947' : state === 'risk' ? '#b45a2d' : '#7f8c86'}
+                    stroke={state === 'genuine' ? '#146947' : state === 'risk' ? '#b43636' : state === 'caution' ? '#b45a2d' : '#7f8c86'}
                     strokeWidth="4.5"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -191,7 +219,7 @@ export function SignalCardPanel({
           </div>
 
           <div className="signal-verdict-banner">
-            <div className="verdict-icon">{state === 'genuine' ? '✓' : state === 'risk' ? '!' : '?'}</div>
+            <div className="verdict-icon">{state === 'genuine' ? '✓' : state === 'risk' || state === 'caution' ? '!' : '?'}</div>
             <div>
               <strong>{statusCopy.label}</strong>
               <p>{statusCopy.text}</p>
@@ -317,6 +345,10 @@ export function SignalCardPanel({
               ) : (
                 <strong className="holders-unavailable">Holder data unavailable</strong>
               )}
+            </div>
+            <div className="onchain-pill-box">
+              <span>Decimals</span>
+              <strong>{typeof result?.decimals === 'number' ? String(result.decimals) : '—'}</strong>
             </div>
           </div>
 

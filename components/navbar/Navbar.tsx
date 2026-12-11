@@ -11,21 +11,41 @@ interface NavbarProps {
 }
 
 export function Navbar({ wallet, connecting, onConnect }: NavbarProps) {
+  const connectedAddress = wallet ? walletAddress(wallet) ?? wallet.account.address : null;
+
   return (
-    <nav className="topbar" aria-label="Primary navigation">
-      <a className="logo" href="#top" aria-label="handshake home">
-        <span className="logo-mark">h</span>
-        handshake
-      </a>
-      <span className="product-name">Token Trust Intelligence</span>
-      <div className="top-actions">
-        <a className="nav-pill" href="https://github.com/sieralabs/handshake" target="_blank" rel="noreferrer noopener">
-          GitHub ↗
-        </a>
-        <button className="connect-button" onClick={onConnect} disabled={connecting}>
-          {connecting ? 'Connecting…' : wallet ? shorten(walletAddress(wallet) ?? wallet.account.address) : 'Connect wallet'}
-        </button>
-      </div>
-    </nav>
+    <header className="topbar-wrap">
+      <nav className="topbar" aria-label="Primary navigation">
+        <div className="brand-group">
+          <a className="logo" href="#top" aria-label="handshake home">
+            <span className="logo-mark">h</span>
+            <span>handshake</span>
+          </a>
+          <span className="product-badge">Solana Mainnet</span>
+        </div>
+
+        <div className="nav-links">
+          <a href="#check">Inspector</a>
+          <a href="#lanes">Verification</a>
+          <a href="#pricing">API &amp; Pricing</a>
+          <a href="#faq">FAQ</a>
+        </div>
+
+        <div className="top-actions">
+          <a className="nav-pill" href="https://github.com/sieralabs/handshake" target="_blank" rel="noreferrer noopener">
+            GitHub ↗
+          </a>
+          <button
+            type="button"
+            className={`connect-button ${connectedAddress ? 'is-connected' : ''}`}
+            onClick={onConnect}
+            disabled={connecting}
+          >
+            {connectedAddress && <span className="wallet-dot" aria-hidden="true" />}
+            {connecting ? 'Connecting…' : connectedAddress ? shorten(connectedAddress) : 'Connect wallet'}
+          </button>
+        </div>
+      </nav>
+    </header>
   );
 }
