@@ -53,6 +53,20 @@ export interface ProviderPayload {
   onchain?: Record<string, unknown>;
 }
 
+export function downsampleSparkline(rawPrices: number[], maxPoints = 25): number[] {
+  const finite = rawPrices.filter((value) => Number.isFinite(value));
+  if (finite.length <= 1) return [];
+  if (finite.length <= maxPoints) return finite;
+  const sampled: number[] = [];
+  const prefixSlots = maxPoints - 1;
+  for (let slot = 0; slot < prefixSlots; slot += 1) {
+    const idx = Math.floor((slot * (finite.length - 1)) / prefixSlots);
+    sampled.push(finite[idx]);
+  }
+  sampled.push(finite[finite.length - 1]);
+  return sampled;
+}
+
 function isActiveAuthority(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
@@ -469,10 +483,8 @@ export function createDefaultSignalProviders(mint: string): SignalProviders {
         const rawPrices = (chartRes.value.prices as unknown[])
           .map((pt) => (Array.isArray(pt) && typeof pt[1] === 'number' ? pt[1] : null))
           .filter((v): v is number => v !== null && Number.isFinite(v));
-        if (rawPrices.length > 1) {
-          const step = Math.max(1, Math.floor(rawPrices.length / 24));
-          sparkline = rawPrices.filter((_, idx) => idx % step === 0 || idx === rawPrices.length - 1).slice(0, 25);
-        }
+        const sampled = downsampleSparkline(rawPrices);
+        if (sampled.length > 1) sparkline = sampled;
       }
 
       return {

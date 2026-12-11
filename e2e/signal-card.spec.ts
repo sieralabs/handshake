@@ -9,7 +9,8 @@ const ACTIVE_AUTHORITY = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const NO_HOLDERS = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN';
 const TOKEN2022_MISMATCH = '8F7b5m2JH6dHYoXrmSQKDfsiN2XhCq5V7ZABNRm1Tjy2';
 const TOKEN2022_DELEGATE = '7oqxuUoCyuuGGEUmhfhSiUTCakoKrjDpVRJHX9SKeRGQ';
-const BASE_URL = 'http://127.0.0.1:3101';
+const PLAYWRIGHT_PORT = process.env.PLAYWRIGHT_PORT ?? '3101';
+const BASE_URL = new URL(process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PLAYWRIGHT_PORT}`).origin;
 const DEVNET_RPC = 'https://api.devnet.solana.com';
 const MAINNET_RPC = 'https://api.mainnet-beta.solana.com';
 const SENDER = '4ye81p8VLCA1ESN3URKXRsQcKJxrwpqqc4yczQ4QwYuM';
@@ -553,5 +554,51 @@ test.describe('Safe SPL send', () => {
     expect(transfer?.keys[2].pubkey.toBase58()).toBe(
       getAssociatedTokenAddressSync(new PublicKey(TOKEN2022_MISMATCH), new PublicKey(RECIPIENT), false, TOKEN_2022_PROGRAM_ID).toBase58()
     );
+  });
+
+  test('blocks a concurrent send in another tab while the first wallet signature is pending', async ({ context }) => {
+    const rpcLog: RpcLog = { methods: [], sentTransactions: [] };
+    const page1 = await context.newPage();
+    const page2 = await context.newPage();
+
+    await page1.addInitScript((address) => {
+      (window as unknown as { solana: unknown; __releaseSign?: () => void }).solana = {
+        isPhantom: true,
+        connect: async () => ({ publicKey: { toString: () => address } }),
+        signTransaction: (transaction: { signatures: Array<{ signature: Uint8Array | null }> }) =>
+          new Promise((resolve) => {
+            (window as unknown as { __releaseSign?: () => void }).__releaseSign = () => {
+              transaction.signatures[0].signature = new Uint8Array(64).fill(7);
+              resolve(transaction);
+            };
+          })
+      };
+    }, SENDER);
+    await installTestWallet(page2);
+    await installFixtures(page1, rpcLog);
+    await installFixtures(page2, rpcLog);
+
+    for (const p of [page1, page2]) {
+      await p.goto('/');
+      await p.getByRole('button', { name: 'Connect wallet' }).click();
+      await p.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
+      await p.getByLabel('Transfer amount').fill('1');
+      await p.getByLabel('Recipient wallet address').fill(RECIPIENT);
+      await p.getByLabel('Send on network').selectOption('devnet');
+      await p.getByRole('button', { name: 'Inspect this mint' }).click();
+      await expect(p.locator('.result-card').getByText('Caution · active risk')).toBeVisible();
+      await p.getByRole('group', { name: 'Risk confirmation' }).getByLabel('I reviewed these warnings and still want to send this token.').check();
+    }
+
+    await page1.getByRole('button', { name: /Sign and send transfer/ }).click();
+    await expect(page1.getByRole('button', { name: /Approve the transfer in your wallet/ })).toBeVisible();
+
+    await page2.getByRole('button', { name: /Sign and send transfer/ }).click();
+    await expect(page2.getByText('Another transfer is currently in progress in another tab.')).toBeVisible();
+    expect(rpcLog.sentTransactions).toHaveLength(0);
+
+    await page1.evaluate(() => (window as unknown as { __releaseSign?: () => void }).__releaseSign?.());
+    await expect(page1.getByRole('status', { name: 'Transfer receipt' })).toContainText('Transfer confirmed');
+    expect(rpcLog.sentTransactions).toHaveLength(1);
   });
 });

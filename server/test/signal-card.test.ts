@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSignalCard, isCanonicalSolanaMint, normalizeHeliusAuthority, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
+import { buildSignalCard, downsampleSparkline, isCanonicalSolanaMint, normalizeHeliusAuthority, ProviderFailure, type SignalProviders } from '../../lib/signal-card';
 
 const mint = 'So11111111111111111111111111111111111111112';
 
@@ -128,5 +128,12 @@ describe('Signal Card', () => {
     expect(card.score).toBeNull();
     expect(card.checks.some((check) => check.code === 'KNOWN_LOOKALIKE')).toBe(true);
     expect(card.reasons[0]).toBe('This mint is a known lookalike for TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb.');
+  });
+  it('preserves the opening and closing prices when downsampling long sparkline series', () => {
+    const raw = [100, ...Array.from({ length: 168 }, (_, i) => 95 - i * 0.03), 110];
+    const sampled = downsampleSparkline(raw);
+    expect(sampled.length).toBe(25);
+    expect(sampled[0]).toBe(100);
+    expect(sampled.at(-1)).toBe(110);
   });
 });
