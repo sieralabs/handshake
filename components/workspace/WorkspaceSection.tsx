@@ -7,11 +7,12 @@ import type { SignalCheck } from '../../lib/signal-card';
 import type { PendingSend, SendStage, SolanaCluster, SplSendReceipt } from '../../lib/solana/send-flow';
 import type { WalletSelection } from '../../lib/solana/wallet';
 import type { RecentEntry } from '../../lib/format';
+import type { WorkspaceMode } from '../../hooks/useMintInspection';
 import { TransferFormCard } from './TransferFormCard';
 import { SignalCardPanel } from './SignalCardPanel';
 
 interface WorkspaceSectionProps {
-  mode: 'send' | 'receive';
+  mode: WorkspaceMode;
   recent: RecentEntry[];
   wallet: WalletSelection | null;
   walletError: string | null;
@@ -69,7 +70,7 @@ interface WorkspaceSectionProps {
   riskFlags: SignalCheck[];
   summaryText: string;
   toast: string | null;
-  onModeChange: (mode: 'send' | 'receive') => void;
+  onModeChange: (mode: WorkspaceMode) => void;
   onMintChange: (value: string) => void;
   onAmountChange: (value: string) => void;
   onInspect: (targetMint: string) => void;
@@ -86,18 +87,57 @@ interface WorkspaceSectionProps {
 }
 
 export function WorkspaceSection(props: WorkspaceSectionProps) {
+  const stepOneActive = !props.hasSignal && !props.checking;
+  const stepTwoActive = props.checking || (props.hasSignal && props.mode !== 'send');
+  const stepThreeActive = props.mode === 'send' && props.hasSignal;
+
   return (
     <section className="workspace" id="check" aria-label="Signal card workspace">
       <div className="section-intro">
         <div>
           <p className="section-label">01 · TOKEN INSPECTOR &amp; SAFE SEND</p>
-          <h2>inspect a token before it moves.</h2>
+          <h2>real token or lookalike? verify before it moves.</h2>
         </div>
-        <p className="section-helper">canonical mint verification paired with an exact-byte solana transfer builder.</p>
+        <p className="section-helper">
+          like checking a bank recipient&apos;s name before sending—verify mint identity, Token-2022 permanent delegates,
+          and market telemetry in one place.
+        </p>
       </div>
+
+      <ol className="flow-stepper" aria-label="How to verify in 3 steps">
+        <li className={`flow-step ${stepOneActive ? 'is-active' : 'is-done'}`}>
+          <span className="flow-num">01</span>
+          <div>
+            <strong>Paste mint or pick sample</strong>
+            <small>Check spoofed names &amp; Token-2022 clawbacks (no wallet needed)</small>
+          </div>
+        </li>
+        <li className={`flow-step ${stepTwoActive ? 'is-active' : props.hasSignal ? 'is-done' : ''}`}>
+          <span className="flow-num">02</span>
+          <div>
+            <strong>Read plain verdict &amp; proof</strong>
+            <small>Genuine vs. Caution vs. Lookalike Risk with CoinGecko &amp; Solana RPC</small>
+          </div>
+        </li>
+        <li className={`flow-step ${stepThreeActive ? 'is-active' : ''}`}>
+          <span className="flow-num">03</span>
+          <div>
+            <strong>Confirm &amp; sign safely</strong>
+            <small>Send or share Solana Pay URI only after verifying authorities</small>
+          </div>
+        </li>
+      </ol>
 
       <div className="mode-bar">
         <div className="mode-switch" role="group" aria-label="Transfer mode">
+          <button
+            type="button"
+            className={props.mode === 'inspect' ? 'active' : ''}
+            onClick={() => props.onModeChange('inspect')}
+            aria-pressed={props.mode === 'inspect'}
+          >
+            Inspect
+          </button>
           <button
             type="button"
             className={props.mode === 'send' ? 'active' : ''}
@@ -128,7 +168,7 @@ export function WorkspaceSection(props: WorkspaceSectionProps) {
         )}
       </div>
 
-      <div className="workspace-grid">
+      <div className="workspace-stack">
         <TransferFormCard
           mode={props.mode}
           wallet={props.wallet}
@@ -178,31 +218,40 @@ export function WorkspaceSection(props: WorkspaceSectionProps) {
           onMarkCopied={props.onMarkCopied}
         />
 
-        <SignalCardPanel
-          state={props.state}
-          hasSignal={props.hasSignal}
-          checking={props.checking}
-          freshLabel={props.freshLabel}
-          freshnessStateClass={props.freshnessStateClass}
-          activeMint={props.activeMint}
-          result={props.result}
-          statusCopy={props.statusCopy}
-          imgFailed={props.imgFailed}
-          copiedKey={props.copiedKey}
-          scoreValue={props.scoreValue}
-          ringRadius={props.ringRadius}
-          ringCircumference={props.ringCircumference}
-          ringDashOffset={props.ringDashOffset}
-          sparklineGeometry={props.sparklineGeometry}
-          positiveChecks={props.positiveChecks}
-          riskFlags={props.riskFlags}
-          summaryText={props.summaryText}
-          toast={props.toast}
-          onImageError={props.onImageError}
-          onMarkCopied={props.onMarkCopied}
-          onShare={props.onShare}
-          onClear={props.onClear}
-        />
+        {props.checking || props.hasSignal ? (
+          <SignalCardPanel
+            mode={props.mode}
+            state={props.state}
+            hasSignal={props.hasSignal}
+            checking={props.checking}
+            freshLabel={props.freshLabel}
+            freshnessStateClass={props.freshnessStateClass}
+            activeMint={props.activeMint}
+            result={props.result}
+            statusCopy={props.statusCopy}
+            imgFailed={props.imgFailed}
+            copiedKey={props.copiedKey}
+            scoreValue={props.scoreValue}
+            ringRadius={props.ringRadius}
+            ringCircumference={props.ringCircumference}
+            ringDashOffset={props.ringDashOffset}
+            sparklineGeometry={props.sparklineGeometry}
+            positiveChecks={props.positiveChecks}
+            riskFlags={props.riskFlags}
+            summaryText={props.summaryText}
+            toast={props.toast}
+            onImageError={props.onImageError}
+            onMarkCopied={props.onMarkCopied}
+            onShare={props.onShare}
+            onClear={props.onClear}
+            onProceedToSend={() => props.onModeChange('send')}
+          />
+        ) : (
+          <p className="idle-standby-note" role="status">
+            <span className="status-dot" aria-hidden="true" />
+            Ready to inspect — paste any Solana mint or pick a sample above to view the full Signal Report below.
+          </p>
+        )}
       </div>
     </section>
   );

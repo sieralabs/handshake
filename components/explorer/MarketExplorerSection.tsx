@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import './explorer.css';
-import { WATCHLIST_TOKENS, type WatchlistToken } from '../../lib/handshake-content';
+import { WATCHLIST_TOKENS } from '../../lib/handshake-content';
 import { shorten } from '../../lib/format';
 
 interface MarketExplorerSectionProps {
@@ -11,26 +11,6 @@ interface MarketExplorerSectionProps {
 
 type FilterKey = 'all' | 'genuine' | 'caution' | 'lookalike';
 type ViewMode = 'list' | 'cards';
-
-function buildWavePoints(values: number[]): string {
-  if (values.length === 0) return '0,24 220,24';
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const span = Math.max(1, max - min);
-  return values
-    .map((val, idx) => {
-      const x = (idx / Math.max(1, values.length - 1)) * 220;
-      const y = 36 - ((val - min) / span) * 26;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
-}
-
-function strokeForCategory(cat: WatchlistToken['category']): string {
-  if (cat === 'genuine') return '#8fbf8f';
-  if (cat === 'lookalike') return '#d97a6c';
-  return '#ffb366';
-}
 
 export function MarketExplorerSection({ onInspectMint }: MarketExplorerSectionProps) {
   const [filter, setFilter] = useState<FilterKey>('all');
@@ -47,10 +27,10 @@ export function MarketExplorerSection({ onInspectMint }: MarketExplorerSectionPr
     <section className="explorer-section" id="markets" aria-labelledby="explorer-heading">
       <div className="explorer-tabs-bar">
         <h2 id="explorer-heading" className="explorer-tab-title">
-          signal watchlist
+          signal benchmarks
           <span className="explorer-underline" aria-hidden="true" />
         </h2>
-        <span className="explorer-subnote">click any canonical or flagged mint to run a live lookup</span>
+        <span className="explorer-subnote">canonical, issuer-guarded &amp; known copycat traps — click any row to inspect live</span>
       </div>
 
       <div className="explorer-toolbar">
@@ -154,59 +134,42 @@ export function MarketExplorerSection({ onInspectMint }: MarketExplorerSectionPr
         </div>
       ) : (
         <div className="watch-cards-grid">
-          {items.map((item) => {
-            const pts = buildWavePoints(item.trend);
-            const color = strokeForCategory(item.category);
-            return (
-              <article key={item.mint} className="watch-card">
-                <div className="watch-card-top">
-                  <div className="watch-asset-cell">
-                    <span className={`watch-avatar avatar-${item.category}`}>{item.symbol.slice(0, 3)}</span>
-                    <div>
-                      <strong>{item.name}</strong>
-                      <small>
-                        ${item.symbol} · {shorten(item.mint)}
-                      </small>
-                    </div>
-                  </div>
-                  <span className={`verdict-chip chip-${item.category}`}>{item.badge}</span>
-                </div>
-
-                <div className="watch-spark-wrap" aria-hidden="true">
-                  <svg viewBox="0 0 220 44" preserveAspectRatio="none">
-                    <defs>
-                      <linearGradient id={`grad-${item.symbol}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={color} stopOpacity="0.24" />
-                        <stop offset="100%" stopColor={color} stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <polygon points={`0,44 ${pts} 220,44`} fill={`url(#grad-${item.symbol})`} />
-                    <polyline points={pts} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
-
-                <p className="watch-card-desc">{item.ruleSummary}</p>
-
-                <div className="watch-card-stats">
+          {items.map((item) => (
+            <article key={item.mint} className="watch-card">
+              <div className="watch-card-top">
+                <div className="watch-asset-cell">
+                  <span className={`watch-avatar avatar-${item.category}`}>{item.symbol.slice(0, 3)}</span>
                   <div>
-                    <span>VERDICT</span>
-                    <strong className={`metric-${item.category}`}>{item.verdictLabel}</strong>
-                  </div>
-                  <div>
-                    <span>SCORE</span>
-                    <strong>{item.expectedScore !== null ? `${item.expectedScore} / 100` : 'Fail-closed'}</strong>
+                    <strong>{item.name}</strong>
+                    <small>
+                      ${item.symbol} · {shorten(item.mint)}
+                    </small>
                   </div>
                 </div>
+                <span className={`verdict-chip chip-${item.category}`}>{item.badge}</span>
+              </div>
 
-                <div className="watch-card-foot">
-                  <span className="watch-auth-label">{item.authorities}</span>
-                  <button type="button" className="ember-btn row-inspect-btn" onClick={() => inspectAndScroll(item.mint)}>
-                    inspect ›
-                  </button>
+              <p className="watch-card-desc">{item.ruleSummary}</p>
+
+              <div className="watch-card-stats">
+                <div>
+                  <span>VERDICT</span>
+                  <strong className={`metric-${item.category}`}>{item.verdictLabel}</strong>
                 </div>
-              </article>
-            );
-          })}
+                <div>
+                  <span>RULE SCORE</span>
+                  <strong>{item.expectedScore !== null ? `${item.expectedScore} / 100` : 'Fail-closed'}</strong>
+                </div>
+              </div>
+
+              <div className="watch-card-foot">
+                <span className="watch-auth-label">{item.authorities}</span>
+                <button type="button" className="ember-btn row-inspect-btn" onClick={() => inspectAndScroll(item.mint)}>
+                  run live check ›
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
     </section>

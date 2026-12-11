@@ -26,7 +26,6 @@ export interface WatchlistToken {
   verdictLabel: string;
   expectedScore: number | null;
   scoreNote: string;
-  trend: number[];
   ruleSummary: string;
 }
 
@@ -41,7 +40,6 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     verdictLabel: 'Genuine',
     expectedScore: 100,
     scoreNote: 'Full CoinGecko + Solana parity',
-    trend: [24, 26, 25, 29, 31, 30, 35, 38, 36, 41],
     ruleSummary: 'Fixed supply, zero freeze control, canonical CoinGecko Solana match.'
   },
   {
@@ -54,7 +52,6 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     verdictLabel: 'Genuine',
     expectedScore: 100,
     scoreNote: 'Canonical wrapped mint',
-    trend: [132, 134, 133, 136, 135, 138, 141, 140, 143, 145],
     ruleSummary: 'Canonical So111…112 wrapped SOL mint used across SPL routers.'
   },
   {
@@ -67,7 +64,6 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     verdictLabel: 'Genuine',
     expectedScore: 100,
     scoreNote: 'Revoked authorities',
-    trend: [42, 41, 44, 43, 47, 49, 48, 52, 51, 55],
     ruleSummary: 'Cross-checked via CoinGecko contract lookup and Solana authority metadata.'
   },
   {
@@ -80,7 +76,6 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     verdictLabel: 'Caution',
     expectedScore: 40,
     scoreNote: 'Issuer authority deduction',
-    trend: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
     ruleSummary: 'Authentic Circle issuer mint; active freeze/mint keys trigger explicit review.'
   },
   {
@@ -92,9 +87,8 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     authorities: 'Registry impersonation',
     verdictLabel: 'Lookalike Risk',
     expectedScore: 0,
-    scoreNote: 'Blocked without override',
-    trend: [44, 40, 38, 34, 31, 27, 25, 22, 19, 14],
-    ruleSummary: 'Flagged by Handshake lookalike registry impersonating a canonical mint.'
+    scoreNote: 'Flagged lookalike spoof',
+    ruleSummary: 'Clones name/ticker to trick buyers or slip into transfer history; flagged fail-closed.'
   },
   {
     mint: '11111111111111111111111111111111',
@@ -106,7 +100,6 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     verdictLabel: 'Unknown',
     expectedScore: null,
     scoreNote: 'Never treated as verified',
-    trend: [30, 29, 30, 28, 29, 27, 28, 26, 26, 25],
     ruleSummary: 'Incomplete provider evidence fails closed and prompts explicit review.'
   }
 ];

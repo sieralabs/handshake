@@ -4,6 +4,7 @@ import { useState } from 'react';
 import './signal-card.css';
 import type { TokenVerificationResult } from '../../lib/handshake-service';
 import type { SignalCheck } from '../../lib/signal-card';
+import type { WorkspaceMode } from '../../hooks/useMintInspection';
 import { copyTextSafe, formatTime, formatUsd, shorten } from '../../lib/format';
 
 interface SparklineGeometry {
@@ -27,6 +28,7 @@ function describeSparkline(sparkline: SparklineGeometry): string {
 }
 
 interface SignalCardPanelProps {
+  mode: WorkspaceMode;
   state: 'loading' | 'genuine' | 'caution' | 'risk' | 'unknown' | 'empty';
   hasSignal: boolean;
   checking: boolean;
@@ -50,11 +52,11 @@ interface SignalCardPanelProps {
   onMarkCopied: (key: string) => void;
   onShare: () => void;
   onClear: () => void;
+  onProceedToSend: () => void;
 }
 
-const SAMPLE_CURL = 'curl -s https://handshake.sieralabs.com/api/signal/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263';
-
 export function SignalCardPanel({
+  mode,
   state,
   hasSignal,
   checking,
@@ -77,7 +79,8 @@ export function SignalCardPanel({
   onImageError,
   onMarkCopied,
   onShare,
-  onClear
+  onClear,
+  onProceedToSend
 }: SignalCardPanelProps) {
   const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
   const avatarLabel = (result?.symbol ?? result?.tokenName ?? '?').slice(0, 3).toUpperCase();
@@ -93,64 +96,6 @@ export function SignalCardPanel({
           {checking ? 'Inspecting…' : hasSignal ? freshLabel : 'Standby'}
         </span>
       </div>
-
-      {!hasSignal && !checking && (
-        <>
-          <div className="signal-verdict-banner">
-            <div className="verdict-icon">—</div>
-            <div>
-              <strong>Ready to inspect a Solana mint</strong>
-              <p>
-                Paste a mint address or select a sample on the left. Handshake checks identity, market depth, and
-                on-chain authorities.
-              </p>
-            </div>
-          </div>
-
-          <div className="empty-lanes">
-            <p className="empty-lanes-title">Three verification lanes</p>
-            <div className="lane-grid">
-              <div className="lane-item">
-                <span className="lane-num">01</span>
-                <div>
-                  <strong>Token Identity &amp; Symbol Match</strong>
-                  <p>Cross-checks CoinGecko token registry against Solana on-chain metadata &amp; lookalike entries.</p>
-                </div>
-              </div>
-              <div className="lane-item">
-                <span className="lane-num">02</span>
-                <div>
-                  <strong>CoinGecko Market Context</strong>
-                  <p>Inspects live USD price, 24h change, market cap, 24h volume, and 7-day trend.</p>
-                </div>
-              </div>
-              <div className="lane-item">
-                <span className="lane-num">03</span>
-                <div>
-                  <strong>Solana On-Chain Authorities</strong>
-                  <p>Checks Mint Authority, Freeze Authority, Token-2022 permanent delegates, and top-10 concentration.</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="api-snippet-box">
-            <div className="api-snippet-head">
-              <span>Public Signal API · 30 req/min</span>
-              <button
-                type="button"
-                className="mini-btn"
-                onClick={async () => {
-                  if (await copyTextSafe(SAMPLE_CURL)) onMarkCopied('curl');
-                }}
-              >
-                {copiedKey === 'curl' ? 'Copied ✓' : 'Copy cURL'}
-              </button>
-            </div>
-            <code>GET /api/signal/:mint</code>
-          </div>
-        </>
-      )}
 
       {checking && (
         <div className="loading-line">
@@ -232,191 +177,197 @@ export function SignalCardPanel({
             </div>
           </div>
 
-          <div className="metric-grid">
-            <div className="metric-box">
-              <span>Price USD</span>
-              <strong>{formatUsd(result?.market?.priceUsd)}</strong>
-            </div>
-            <div className="metric-box">
-              <span>24h Change</span>
-              <strong
-                className={
-                  typeof result?.market?.change24h === 'number'
-                    ? result.market.change24h >= 0
-                      ? 'delta-up'
-                      : 'delta-down'
-                    : ''
-                }
-              >
-                {typeof result?.market?.change24h === 'number'
-                  ? `${result.market.change24h >= 0 ? '+' : ''}${result.market.change24h.toFixed(2)}%`
-                  : '—'}
-              </strong>
-            </div>
-            <div className="metric-box">
-              <span>Market Cap</span>
-              <strong>{formatUsd(result?.market?.marketCapUsd)}</strong>
-            </div>
-            <div className="metric-box">
-              <span>24h Volume</span>
-              <strong>{formatUsd(result?.market?.volume24hUsd)}</strong>
-            </div>
-          </div>
-          <div className="data-attribution-strip">
-            <div className="data-attribution-marks" aria-hidden="true">
-              <span>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/coingecko-dark.png" alt="" height={20} />
-              </span>
-              <span className="attr-sep">×</span>
-              <span className="solana-inline-mark">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/solana-mark.png" alt="" width={14} height={14} />
-                <span>Solana Mainnet RPC</span>
-              </span>
-            </div>
-            <p className="data-attribution">
-              Market and holder data by{' '}
-              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
-                CoinGecko
-              </a>
-              ; on-chain evidence via Solana RPC.
-            </p>
-          </div>
-
-          {sparklineGeometry && (() => {
-            const trendSummary = describeSparkline(sparklineGeometry);
-            return (
-              <div className="sparkline-box">
-                <div className="sparkline-head">
-                  <span>CoinGecko 7d USD Trend</span>
+          <div className="signal-body-grid">
+            <div className="signal-col-market">
+              <div className="metric-grid">
+                <div className="metric-box">
+                  <span>Price USD</span>
+                  <strong>{formatUsd(result?.market?.priceUsd)}</strong>
+                </div>
+                <div className="metric-box">
+                  <span>24h Change</span>
+                  <strong
+                    className={
+                      typeof result?.market?.change24h === 'number'
+                        ? result.market.change24h >= 0
+                          ? 'delta-up'
+                          : 'delta-down'
+                        : ''
+                    }
+                  >
+                    {typeof result?.market?.change24h === 'number'
+                      ? `${result.market.change24h >= 0 ? '+' : ''}${result.market.change24h.toFixed(2)}%`
+                      : '—'}
+                  </strong>
+                </div>
+                <div className="metric-box">
+                  <span>Market Cap</span>
+                  <strong>{formatUsd(result?.market?.marketCapUsd)}</strong>
+                </div>
+                <div className="metric-box">
+                  <span>24h Volume</span>
+                  <strong>{formatUsd(result?.market?.volume24hUsd)}</strong>
+                </div>
+              </div>
+              <div className="data-attribution-strip">
+                <div className="data-attribution-marks" aria-hidden="true">
                   <span>
-                    {formatUsd(sparklineGeometry.min)} – {formatUsd(sparklineGeometry.max)}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/coingecko-dark.png" alt="" height={20} />
+                  </span>
+                  <span className="attr-sep">×</span>
+                  <span className="solana-inline-mark">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/solana-mark.png" alt="" width={14} height={14} />
+                    <span>Solana Mainnet RPC</span>
                   </span>
                 </div>
-                <svg
-                  className="sparkline-svg"
-                  viewBox="0 0 320 44"
-                  preserveAspectRatio="none"
-                  role="img"
-                  aria-label={trendSummary}
-                >
-                  <polyline
-                    fill="none"
-                    stroke="#8fbf8f"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    points={sparklineGeometry.coords}
-                  />
-                </svg>
-                <span className="sr-only">{trendSummary}</span>
+                <p className="data-attribution">
+                  Market and holder data by{' '}
+                  <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">
+                    CoinGecko
+                  </a>
+                  ; on-chain evidence via Solana RPC.
+                </p>
               </div>
-            );
-          })()}
 
-          <div className="onchain-grid">
-            <div className="onchain-pill-box">
-              <span>Mint Authority</span>
-              <strong
-                className={
-                  result?.onChain?.mintAuthority === null
-                    ? 'auth-safe'
-                    : result?.onChain?.mintAuthority
-                      ? 'auth-warn'
-                      : ''
-                }
-              >
-                {result?.onChain?.mintAuthority === null ? 'Revoked ✓' : result?.onChain?.mintAuthority ? 'Active !' : '—'}
-              </strong>
+              {sparklineGeometry && (() => {
+                const trendSummary = describeSparkline(sparklineGeometry);
+                return (
+                  <div className="sparkline-box">
+                    <div className="sparkline-head">
+                      <span>CoinGecko 7d USD Trend</span>
+                      <span>
+                        {formatUsd(sparklineGeometry.min)} – {formatUsd(sparklineGeometry.max)}
+                      </span>
+                    </div>
+                    <svg
+                      className="sparkline-svg"
+                      viewBox="0 0 320 44"
+                      preserveAspectRatio="none"
+                      role="img"
+                      aria-label={trendSummary}
+                    >
+                      <polyline
+                        fill="none"
+                        stroke="#8fbf8f"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                        points={sparklineGeometry.coords}
+                      />
+                    </svg>
+                    <span className="sr-only">{trendSummary}</span>
+                  </div>
+                );
+              })()}
             </div>
-            <div className="onchain-pill-box">
-              <span>Freeze Authority</span>
-              <strong
-                className={
-                  result?.onChain?.freezeAuthority === null
-                    ? 'auth-safe'
-                    : result?.onChain?.freezeAuthority
-                      ? 'auth-warn'
-                      : ''
-                }
-              >
-                {result?.onChain?.freezeAuthority === null
-                  ? 'Revoked ✓'
-                  : result?.onChain?.freezeAuthority
-                    ? 'Active !'
-                    : '—'}
-              </strong>
-            </div>
-            <div className="onchain-pill-box">
-              <span>
-                Top-10 Holders{' '}
-                {typeof result?.onChain?.top10Share === 'number'
-                  ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
-                  : ''}
-              </span>
-              {typeof result?.onChain?.top10Share === 'number' ? (
-                <div className="conc-bar">
-                  <div
-                    className={`conc-fill ${result.onChain.top10Share > 0.5 ? 'warn' : ''}`}
-                    style={{ width: `${Math.min(100, Math.max(4, result.onChain.top10Share * 100))}%` }}
-                  />
+
+            <div className="signal-col-checks">
+              <div className="onchain-grid">
+                <div className="onchain-pill-box">
+                  <span>Mint Authority</span>
+                  <strong
+                    className={
+                      result?.onChain?.mintAuthority === null
+                        ? 'auth-safe'
+                        : result?.onChain?.mintAuthority
+                          ? 'auth-warn'
+                          : ''
+                    }
+                  >
+                    {result?.onChain?.mintAuthority === null ? 'Revoked ✓' : result?.onChain?.mintAuthority ? 'Active !' : '—'}
+                  </strong>
                 </div>
-              ) : (
-                <strong className="holders-unavailable">Holder data unavailable</strong>
+                <div className="onchain-pill-box">
+                  <span>Freeze Authority</span>
+                  <strong
+                    className={
+                      result?.onChain?.freezeAuthority === null
+                        ? 'auth-safe'
+                        : result?.onChain?.freezeAuthority
+                          ? 'auth-warn'
+                          : ''
+                    }
+                  >
+                    {result?.onChain?.freezeAuthority === null
+                      ? 'Revoked ✓'
+                      : result?.onChain?.freezeAuthority
+                        ? 'Active !'
+                        : '—'}
+                  </strong>
+                </div>
+                <div className="onchain-pill-box">
+                  <span>
+                    Top-10 Holders{' '}
+                    {typeof result?.onChain?.top10Share === 'number'
+                      ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
+                      : ''}
+                  </span>
+                  {typeof result?.onChain?.top10Share === 'number' ? (
+                    <div className="conc-bar">
+                      <div
+                        className={`conc-fill ${result.onChain.top10Share > 0.5 ? 'warn' : ''}`}
+                        style={{ width: `${Math.min(100, Math.max(4, result.onChain.top10Share * 100))}%` }}
+                      />
+                    </div>
+                  ) : (
+                    <strong className="holders-unavailable">Holder data unavailable</strong>
+                  )}
+                </div>
+                <div className="onchain-pill-box">
+                  <span>Decimals</span>
+                  <strong>{typeof result?.decimals === 'number' ? String(result.decimals) : '—'}</strong>
+                </div>
+              </div>
+
+              {positiveChecks.length > 0 && (
+                <div className="checks-section">
+                  <div className="evidence-heading">
+                    <span>Passed Checks ({positiveChecks.length})</span>
+                    <span>Checked {formatTime(result?.checkedAt)}</span>
+                  </div>
+                  <div className="check-list">
+                    {positiveChecks.map((item) => (
+                      <div className="check-row sev-positive" key={item.code}>
+                        <div className="check-left">
+                          <span className="check-badge">✓</span>
+                          <div>
+                            <strong>{item.label}</strong>
+                            <small>{item.detail}</small>
+                          </div>
+                        </div>
+                        <span className="check-source">{item.source}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {riskFlags.length > 0 && (
+                <div className="checks-section">
+                  <div className="evidence-heading">
+                    <span>Risk Flags &amp; Gaps ({riskFlags.length})</span>
+                    <span>{result?.confidence !== null && result?.confidence !== undefined ? `${result.confidence}% coverage` : ''}</span>
+                  </div>
+                  <div className="check-list">
+                    {riskFlags.map((item) => (
+                      <div className={`check-row sev-${item.severity}`} key={item.code}>
+                        <div className="check-left">
+                          <span className="check-badge">!</span>
+                          <div>
+                            <strong>{item.label}</strong>
+                            <small>{item.detail}</small>
+                          </div>
+                        </div>
+                        <span className="check-source">{item.source}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
-            <div className="onchain-pill-box">
-              <span>Decimals</span>
-              <strong>{typeof result?.decimals === 'number' ? String(result.decimals) : '—'}</strong>
-            </div>
           </div>
-
-          {positiveChecks.length > 0 && (
-            <div className="checks-section">
-              <div className="evidence-heading">
-                <span>Passed Checks ({positiveChecks.length})</span>
-                <span>Checked {formatTime(result?.checkedAt)}</span>
-              </div>
-              <div className="check-list">
-                {positiveChecks.map((item) => (
-                  <div className="check-row sev-positive" key={item.code}>
-                    <div className="check-left">
-                      <span className="check-badge">✓</span>
-                      <div>
-                        <strong>{item.label}</strong>
-                        <small>{item.detail}</small>
-                      </div>
-                    </div>
-                    <span className="check-source">{item.source}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {riskFlags.length > 0 && (
-            <div className="checks-section">
-              <div className="evidence-heading">
-                <span>Risk Flags &amp; Gaps ({riskFlags.length})</span>
-                <span>{result?.confidence !== null && result?.confidence !== undefined ? `${result.confidence}% coverage` : ''}</span>
-              </div>
-              <div className="check-list">
-                {riskFlags.map((item) => (
-                  <div className={`check-row sev-${item.severity}`} key={item.code}>
-                    <div className="check-left">
-                      <span className="check-badge">!</span>
-                      <div>
-                        <strong>{item.label}</strong>
-                        <small>{item.detail}</small>
-                      </div>
-                    </div>
-                    <span className="check-source">{item.source}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="card-actions">
             <button
@@ -438,6 +389,11 @@ export function SignalCardPanel({
             <button type="button" onClick={onClear}>
               Clear signal
             </button>
+            {mode === 'inspect' && (
+              <button type="button" className="proceed-send-btn" onClick={onProceedToSend}>
+                Proceed to Safe Send →
+              </button>
+            )}
           </div>
           {toast && (
             <p className="toast" role="status">

@@ -10,8 +10,8 @@ interface HeroSectionProps {
   onOpenHowItWorks: () => void;
 }
 
-const HERO_WORDS = ['token', 'mint', 'transfer'] as const;
-const SPOTLIGHT_ORDER = [0, 3, 4] as const; // BONK (Genuine), USDC (Caution), N0AF (Lookalike)
+const HERO_WORDS = ['lookalike', 'copycat', 'clawback'] as const;
+const SPOTLIGHT_ORDER = [0, 4, 3] as const; // BONK (Genuine), N0AF (Lookalike), USDC (Caution)
 
 export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProps) {
   const [wordIdx, setWordIdx] = useState(0);
@@ -38,18 +38,19 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
         <div className="hero-copy-col">
           <p className="hero-kicker">
             <span className="eyebrow-dot" />
-            pre-sign verification · solana mainnet
+            confirm before you sign · bank-style pre-send check
           </p>
 
           <h1>
-            verify every <span className="hero-cycle-word">{HERO_WORDS[wordIdx]}</span>{' '}
+            real token or <span className="hero-cycle-word">{HERO_WORDS[wordIdx]}</span>?{' '}
             <br />
-            before you sign.
+            check before you sign.
           </h1>
 
           <p className="hero-subtitle">
-            cross-check coingecko market context, solana on-chain mint &amp; freeze authorities, and exact-byte spl
-            transfer guards before approving any transaction.
+            Scammers clone token names, logos, and lookalike addresses—while Token-2022 permanent delegates let issuers
+            pull tokens back after delivery. Like confirming a bank recipient&apos;s name before sending, paste any
+            Solana mint for a plain Genuine vs. Risk verdict with live proof.
           </p>
 
           <div className="hero-cta-row">
@@ -102,7 +103,7 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
             {featured.symbol.slice(0, 3)}
           </button>
           <div className="spotlight-identity">
-            <span className="spotlight-eyebrow">FEATURED CHECK · CLICK TO CYCLE</span>
+            <span className="spotlight-eyebrow">SAMPLE BENCHMARK · CLICK TO CYCLE</span>
             <div className="spotlight-name-row">
               <strong>{featured.name}</strong>
               <span className="spotlight-ticker">${featured.symbol}</span>
