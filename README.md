@@ -62,7 +62,7 @@ Built by **SIERA Labs**, **Handshake** pairs real-time CoinGecko market intellig
 ## Why Handshake
 
 - **The Sender & Integrator Problem:** On Solana, an impersonator token can copy any name, ticker, or logo while sitting on a completely different mint address. Meanwhile, legitimate issuers or rug-capable launches may retain active Mint, Freeze, or Token-2022 Permanent Delegate authorities that a wallet's basic confirm screen does not explain clearly before an irreversible transfer.
-- **Deterministic Five-State Risk Engine:** Handshake scores every lookup into explicit, fail-closed states (`Genuine`, `Caution`, `LookalikeRisk`, `Unknown`, `NotConfigured`) backed by server-side CoinGecko & Helius evidence ([`server/lib/intelligence/risk-engine.ts`](server/lib/intelligence/risk-engine.ts)) and never fabricates healthy results when providers are unavailable.
+- **Fail-Closed Risk States:** `/api/signal/:mint` returns structured verification statuses (`verified`, `caution`, `unknown`, `error`), which the browser interface ([`lib/handshake-service.ts`](lib/handshake-service.ts)) maps to explicit five-state UI verdicts (`Genuine`, `Caution`, `LookalikeRisk`, `Unknown`, `NotConfigured`) without ever fabricating healthy results when providers are unavailable.
 - **Confirmed Warning Gate Without Censorship:** Any transfer of a non-Genuine token (or any devnet send, since Signal Cards score mainnet assets) displays its specific risk reasons and requires explicit sender confirmation (`I reviewed these warnings and still want to send this token.`) before requesting a wallet signature.
 
 ---
@@ -96,15 +96,14 @@ Built by **SIERA Labs**, **Handshake** pairs real-time CoinGecko market intellig
 
 ## How CoinGecko API is used
 
-Handshake queries CoinGecko strictly from server-side Route Handlers ([`server/lib/api/coingecko.ts`](server/lib/api/coingecko.ts), [`server/lib/intelligence/coingecko-market.ts`](server/lib/intelligence/coingecko-market.ts)), keeping `COINGECKO_API_KEY` out of browser bundles and mapping upstream errors/timeouts into structured Signal Card statuses:
+Handshake queries CoinGecko strictly from server-side Route Handlers ([`lib/signal-card.ts`](lib/signal-card.ts), [`server/lib/api/coingecko.ts`](server/lib/api/coingecko.ts)), keeping `COINGECKO_API_KEY` out of browser bundles and mapping upstream errors/timeouts into structured Signal Card statuses:
 
 | Pipeline Stage | CoinGecko Endpoint | Purpose & Module |
 | :--- | :--- | :--- |
-| **1. Solana Token Contract Identity** | `GET /onchain/networks/solana/tokens/{mint}` | Resolves on-chain token metadata, decimals, icon, and linked CoinGecko coin ID (`genuineMintContract`). |
-| **2. Coin Market & Attribution Data** | `GET /coins/{contract}` & `GET /simple/price` | Enriches live USD price, 24h price change, market cap, 24h volume, and canonical CoinGecko URL (`tokenInfo`, `fiatPrice`). |
-| **3. On-Chain DEX Pool Liquidity** | `GET /onchain/networks/solana/tokens/{mint}/pools` | Checks active Solana DEX liquidity pools and reserves (`pools`). |
-| **4. 7-Day Historical Sparkline** | `GET /coins/{id}/market_chart/range` | Fetches bounded historical USD prices rendered inline as an SVG trend chart (`historicalMarketChart`). |
-| **5. Auth & Timeout Guardrails** | `x-cg-demo-api-key` / `x-cg-pro-api-key` | Enforces canonical mint validation before egress, configures plan headers, caches responses with explicit freshness (`freshnessMs`), and applies `API_TIMEOUT_MS` budgets ([`server/lib/api/client.ts`](server/lib/api/client.ts)). |
+| **1. Solana Contract Market & Identity** | `GET /coins/solana/contract/{mint}` | Resolves token name, symbol, logo image, CoinGecko URL, live USD price, 24h change, market cap, and 24h volume (`createDefaultSignalProviders`). |
+| **2. 7-Day Historical Sparkline** | `GET /coins/solana/contract/{mint}/market_chart?vs_currency=usd&days=7` | Fetches 7-day USD price series downsampled cleanly into an inline SVG trend chart (`downsampleSparkline`). |
+| **3. Top-10 Holder Fallback** | `GET /onchain/networks/solana/tokens/{mint}/info` | Supplies on-chain Top-10 holder concentration (`parseCoinGeckoHolders`) as fallback when Helius holder data is unavailable. |
+| **4. Plan & Timeout Guardrails** | `x-cg-demo-api-key` / `x-cg-pro-api-key` | Enforces canonical mint validation before egress, applies demo/pro API-key headers, and caps live `GET /api/signal/:mint` provider fetches at a fixed 8-second `AbortSignal.timeout(8_000)` budget (while shared `server/lib/api/client.ts` helpers read `API_TIMEOUT_MS`). |
 
 ---
 
@@ -117,11 +116,11 @@ Solana powers authentication, on-chain asset verification, byte-verified transac
    - **Mainnet-Beta SPL USDC Checkout:** Upgrades build a client-signed Solana Mainnet transfer (`CreateAssociatedTokenAccountIdempotent` + `TransferChecked` + `Memo`) for **Mainnet USDC (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`)** bound to a unique `handshake:<intent_id>` memo.
    - **Strict On-Chain Receipt Verification:** [`verifyUsdcTransferOnChain`](server/lib/billing/usdc-verify.ts) confirms signer ownership, exact memo match, and net treasury ATA balance delta by `accountIndex` (supporting off-curve PDA treasuries and single-use signature replay protection).
 
-2. **Helius On-Chain Authority & Holder Evidence ([`server/lib/intelligence/solana-evidence.ts`](server/lib/intelligence/solana-evidence.ts), [`lib/signal-card.ts`](lib/signal-card.ts)):**
+2. **Helius On-Chain Authority & Holder Evidence ([`lib/signal-card.ts`](lib/signal-card.ts)):**
    - Queries `getAsset` and `getTokenLargestAccounts` to determine whether Mint Authority and Freeze Authority are active or revoked, compute Top-10 holder concentration, and cross-check the curated lookalike registry ([`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md)).
 
 3. **Exact-Byte SPL / Token-2022 Transfer Guard ([`lib/solana/send-flow.ts`](lib/solana/send-flow.ts), [`lib/solana/transfer.ts`](lib/solana/transfer.ts)):**
-   - Connects explicitly via Wallet Standard ([`lib/solana/wallet.ts`](lib/solana/wallet.ts)), supports SPL Token and Token-2022 (`transferChecked`), refuses scaled/interest-bearing display mints and non-wallet recipients (mints/ATAs/programs), detects Token-2022 extensions (`permanentDelegate`, `mintCloseAuthority`), verifies the signed message matches the built transaction **byte-for-byte** before submission, and prevents duplicate sends with Web Locks + persisted pending reconciliation.
+   - Connects explicitly via Wallet Standard ([`lib/solana/wallet.ts`](lib/solana/wallet.ts)), supports SPL Token and Token-2022 (`transferChecked`), refuses scaled/interest-bearing display mints and non-wallet recipients (mints/ATAs/programs), surfaces active Token-2022 `permanentDelegate` extensions for explicit confirmation, verifies the signed message matches the built transaction **byte-for-byte** before submission, and prevents duplicate sends with Web Locks + persisted pending reconciliation.
 
 4. **Solana Pay Request Generation ([`lib/solana/pay.ts`](lib/solana/pay.ts)):**
    - Generates canonical `solana:` payment URIs in `Receive` mode bound strictly to verified mint and wallet inputs.
@@ -235,11 +234,12 @@ Open **`http://127.0.0.1:3000/`** for the Token Inspector and **`http://127.0.0.
 ## Verify & Tests
 
 ```bash
-npm run lint       # ESLint (--max-warnings=0)
-npm run typecheck  # Strict TypeScript check
-npm test           # Vitest suite (11 files, 81 tests) + Node smoke tests (8 tests)
-npm run build      # Next.js production build
-npm run e2e        # Playwright browser E2E suite (CI runs against production build on port 3101)
+npm run lint                  # ESLint (--max-warnings=0)
+npm run typecheck             # Strict TypeScript check
+npm test                      # Vitest suite (11 files, 81 tests) + Node smoke tests (8 tests)
+npm run build                 # Next.js production build
+npx playwright install chromium  # One-time Chromium download for local E2E runs
+npm run e2e                   # Playwright browser E2E suite (CI runs against production build on port 3101)
 ```
 
 ---
