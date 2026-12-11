@@ -30,9 +30,15 @@ export function EcosystemAndRulesSection() {
             and on-chain holder distribution fallback without leaking COINGECKO_API_KEY.
           </p>
           <div className="arch-endpoints">
-            <code>GET /coins/solana/contract/&#123;mint&#125;</code>
-            <code>GET /coins/solana/contract/&#123;mint&#125;/market_chart?days=7</code>
-            <code>GET /onchain/networks/solana/tokens/&#123;mint&#125;/info</code>
+            <code tabIndex={0} role="region" aria-label="CoinGecko Solana contract endpoint">
+              GET /coins/solana/contract/&#123;mint&#125;
+            </code>
+            <code tabIndex={0} role="region" aria-label="CoinGecko 7-day market chart endpoint">
+              GET /coins/solana/contract/&#123;mint&#125;/market_chart?days=7
+            </code>
+            <code tabIndex={0} role="region" aria-label="CoinGecko Solana on-chain token info endpoint">
+              GET /onchain/networks/solana/tokens/&#123;mint&#125;/info
+            </code>
           </div>
         </article>
 
@@ -51,9 +57,15 @@ export function EcosystemAndRulesSection() {
             verifies compiled message bytes prior to signing, and settles API tiers in Mainnet USDC.
           </p>
           <div className="arch-endpoints">
-            <code>verifyPreparedTransactionMessage() · Token-2022 &amp; SPL</code>
-            <code>POST /api/auth/verify · Ed25519 SIWS sessions</code>
-            <code>POST /api/billing/confirm · Mainnet USDC + Memo</code>
+            <code tabIndex={0} role="region" aria-label="Solana transaction byte verification helper">
+              verifyPreparedTransactionMessage() · Token-2022 &amp; SPL
+            </code>
+            <code tabIndex={0} role="region" aria-label="Ed25519 SIWS authentication endpoint">
+              POST /api/auth/verify · Ed25519 SIWS sessions
+            </code>
+            <code tabIndex={0} role="region" aria-label="Mainnet USDC billing confirmation endpoint">
+              POST /api/billing/confirm · Mainnet USDC + Memo
+            </code>
           </div>
         </article>
       </div>

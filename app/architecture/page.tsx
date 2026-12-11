@@ -137,7 +137,9 @@ export default function ArchitecturePage() {
               Validates Base58 encoding via <code>PublicKey.toBase58()</code>, checks IP / wallet RPM bucket limits, and
               cross-checks the curated impersonation registry.
             </p>
-            <code>matchKnownLookalike(mint)</code>
+            <code tabIndex={0} role="region" aria-label="Stage 1 spoof check signature">
+              matchKnownLookalike(mint)
+            </code>
           </article>
 
           <article className="pipeline-card">
@@ -150,7 +152,9 @@ export default function ArchitecturePage() {
               Executes CoinGecko contract, 7d market chart, and holder fallback concurrently with Helius <code>getAsset</code>{' '}
               and largest-account RPC reads.
             </p>
-            <code>Promise.allSettled([cg, helius])</code>
+            <code tabIndex={0} role="region" aria-label="Stage 2 parallel provider fetch signature">
+              Promise.allSettled([cg, helius])
+            </code>
           </article>
 
           <article className="pipeline-card">
@@ -163,7 +167,9 @@ export default function ArchitecturePage() {
               Combines weighted market/on-chain/identity scores with explicit deductions and authority overrides; returns{' '}
               <code>unknown</code> if zero evidence arrives.
             </p>
-            <code>buildSignalCard(mint, providers)</code>
+            <code tabIndex={0} role="region" aria-label="Stage 3 deterministic scoring signature">
+              buildSignalCard(mint, providers)
+            </code>
           </article>
 
           <article className="pipeline-card">
@@ -176,7 +182,9 @@ export default function ArchitecturePage() {
               Confirms Token-2022 extensions live, matches compiled transaction bytes bit-for-bit after wallet signing, and
               locks duplicate tabs via Web Locks.
             </p>
-            <code>verifyPreparedTransactionMessage()</code>
+            <code tabIndex={0} role="region" aria-label="Stage 4 byte-exact transaction guard signature">
+              verifyPreparedTransactionMessage()
+            </code>
           </article>
         </div>
       </section>
@@ -194,7 +202,7 @@ export default function ArchitecturePage() {
           </p>
         </div>
 
-        <div className="scoring-table-wrap">
+        <div className="scoring-table-wrap" tabIndex={0} role="region" aria-label="Deterministic risk scoring matrix">
           <table className="scoring-table">
             <thead>
               <tr>

@@ -83,6 +83,11 @@
   overflow-x: auto;
 }
 
+.arch-endpoints code:focus-visible {
+  outline: 2px solid var(--ember-400);
+  outline-offset: 2px;
+}
+
 .rules-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
