@@ -10,6 +10,7 @@ export type ApiTierId = 'explorer' | 'pro_trial' | 'pro' | 'institutional';
 export interface ApiTierSpec {
   id: ApiTierId;
   name: string;
+  rank: number;
   rpmLimit: number;
   monthlyQuota: number;
   amountAtomic: number;
@@ -22,6 +23,7 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
   explorer: {
     id: 'explorer',
     name: 'Explorer',
+    rank: 0,
     rpmLimit: 30,
     monthlyQuota: 10_000,
     amountAtomic: 0,
@@ -32,6 +34,7 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
   pro_trial: {
     id: 'pro_trial',
     name: 'Pro 14-Day Trial',
+    rank: 1,
     rpmLimit: 300,
     monthlyQuota: 100_000,
     amountAtomic: 0,
@@ -42,6 +45,7 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
   pro: {
     id: 'pro',
     name: 'Pro',
+    rank: 2,
     rpmLimit: 300,
     monthlyQuota: 100_000,
     amountAtomic: 49_000_000,
@@ -52,6 +56,7 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
   institutional: {
     id: 'institutional',
     name: 'Institutional',
+    rank: 3,
     rpmLimit: 1_500,
     monthlyQuota: 2_000_000,
     amountAtomic: 499_000_000,
@@ -61,27 +66,40 @@ export const API_TIERS: Record<ApiTierId, ApiTierSpec> = {
   }
 };
 
-export function isCanonicalSolanaAddress(value: unknown): value is string {
+export function isCanonicalSolanaKey(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
   if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(trimmed) || trimmed !== value) return false;
   try {
-    const key = new PublicKey(trimmed);
-    return key.toBase58() === trimmed && PublicKey.isOnCurve(key.toBytes());
+    return new PublicKey(trimmed).toBase58() === trimmed;
+  } catch {
+    return false;
+  }
+}
+
+export function isCanonicalSolanaAddress(value: unknown): value is string {
+  if (!isCanonicalSolanaKey(value)) return false;
+  try {
+    return PublicKey.isOnCurve(new PublicKey(value).toBytes());
   } catch {
     return false;
   }
 }
 
 export function getTreasuryAddress(): string {
-  const configured = process.env.HANDSHAKE_TREASURY?.trim();
-  if (configured && isCanonicalSolanaAddress(configured)) return configured;
-  return DEFAULT_TREASURY;
+  const configured = process.env.HANDSHAKE_TREASURY;
+  if (configured === undefined || configured.trim() === '') return DEFAULT_TREASURY;
+  const trimmed = configured.trim();
+  if (!isCanonicalSolanaKey(trimmed)) {
+    throw new Error('HANDSHAKE_TREASURY must be a canonical Solana public key.');
+  }
+  return trimmed;
 }
 
 export function getSiwsDomain(): string {
   const configured = process.env.HANDSHAKE_SIWS_DOMAIN?.trim().toLowerCase();
   if (!configured) return DEFAULT_SIWS_DOMAIN;
-  const host = configured.split('/')[0]?.trim();
+  const withoutScheme = configured.replace(/^https?:\/\//, '');
+  const host = withoutScheme.split('/')[0]?.trim();
   return host || DEFAULT_SIWS_DOMAIN;
 }

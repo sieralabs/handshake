@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
@@ -67,6 +67,15 @@ export interface BillingIntent {
 
 export type KeystoreResult<T> = { ok: true; data: T } | { ok: false; code: string; message: string; status: number };
 
+export interface AuthorizedApiKey {
+  keyId: string;
+  wallet: string;
+  tier: ApiTierId;
+  rpmLimit: number;
+  monthUsage: number;
+  monthlyQuota: number;
+}
+
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
@@ -82,6 +91,29 @@ function sanitizeLabel(input: unknown): string {
   return cleaned || 'Default key';
 }
 
+function resolveDbPath(explicitPath?: string): string {
+  const cwdReal = realpathSync(process.cwd());
+  const inImmutableRelease = /(?:^|\/)releases(?:\/|$)/.test(cwdReal);
+  const envPath = process.env.HANDSHAKE_DB_PATH?.trim();
+  const candidate = explicitPath ?? envPath;
+
+  if (!candidate) {
+    if (inImmutableRelease) {
+      throw new Error(
+        'HANDSHAKE_DB_PATH must be set to a persistent absolute path outside the release directory in production.'
+      );
+    }
+    return path.join(process.cwd(), '.data', 'handshake.sqlite');
+  }
+  if (candidate === ':memory:') return ':memory:';
+
+  const resolved = path.resolve(cwdReal, candidate);
+  if (inImmutableRelease && (resolved === cwdReal || resolved.startsWith(`${cwdReal}${path.sep}`))) {
+    throw new Error('HANDSHAKE_DB_PATH must point outside the immutable release directory.');
+  }
+  return resolved;
+}
+
 export class HandshakeKeystore {
   private readonly db: DatabaseSync;
   private readonly domain: string;
@@ -89,7 +121,7 @@ export class HandshakeKeystore {
   private readonly rpmBuckets = new Map<string, number[]>();
 
   constructor(options: { dbPath?: string; domain?: string; treasury?: string } = {}) {
-    const resolvedPath = options.dbPath ?? process.env.HANDSHAKE_DB_PATH ?? path.join(process.cwd(), '.data', 'handshake.sqlite');
+    const resolvedPath = resolveDbPath(options.dbPath);
     if (resolvedPath !== ':memory:') {
       mkdirSync(path.dirname(resolvedPath), { recursive: true });
     }
@@ -143,6 +175,18 @@ export class HandshakeKeystore {
         requests INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (key_id, month_key)
       );
+      CREATE TABLE IF NOT EXISTS wallet_usage_monthly (
+        wallet TEXT NOT NULL,
+        month_key TEXT NOT NULL,
+        requests INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (wallet, month_key)
+      );
+      INSERT INTO wallet_usage_monthly (wallet, month_key, requests)
+      SELECT k.wallet, u.month_key, SUM(u.requests)
+      FROM api_usage_monthly u
+      JOIN api_keys k ON k.id = u.key_id
+      GROUP BY k.wallet, u.month_key
+      ON CONFLICT(wallet, month_key) DO NOTHING;
       CREATE TABLE IF NOT EXISTS billing_intents (
         id TEXT PRIMARY KEY,
         wallet TEXT NOT NULL,
@@ -300,56 +344,10 @@ export class HandshakeKeystore {
       return { ok: false, code: 'invalid_wallet', message: 'Invalid wallet address.', status: 400 };
     }
     const requestedTier = typeof options.tier === 'string' ? options.tier.trim() : '';
-    const entitlement = this.getWalletEntitlement(wallet, nowMs);
-
-    let effectiveTier: ApiTierId = entitlement.tier;
-    let expiresAtMs: number | null = entitlement.expiresAt ? Date.parse(entitlement.expiresAt) : null;
-
-    if (requestedTier === 'pro_trial') {
-      if (entitlement.trialUsed) {
-        return {
-          ok: false,
-          code: 'trial_already_used',
-          message: 'The 14-day Pro trial has already been claimed for this wallet.',
-          status: 409
-        };
-      }
-      if (entitlement.tier === 'pro' || entitlement.tier === 'institutional') {
-        return {
-          ok: false,
-          code: 'already_upgraded',
-          message: `Wallet already holds an active ${API_TIERS[entitlement.tier].name} plan.`,
-          status: 409
-        };
-      }
-      effectiveTier = 'pro_trial';
-      expiresAtMs = nowMs + (API_TIERS.pro_trial.durationDays ?? 14) * 24 * 60 * 60 * 1000;
-    } else if (requestedTier === 'pro' || requestedTier === 'institutional') {
-      if (entitlement.tier !== requestedTier && !(entitlement.tier === 'institutional' && requestedTier === 'pro')) {
-        return {
-          ok: false,
-          code: 'payment_required',
-          message: `Activate ${API_TIERS[requestedTier].name} via Mainnet USDC billing before issuing a paid tier key.`,
-          status: 402
-        };
-      }
-    } else if (requestedTier && requestedTier !== 'explorer') {
+    if (requestedTier && !['explorer', 'pro_trial', 'pro', 'institutional'].includes(requestedTier)) {
       return { ok: false, code: 'invalid_tier', message: 'Unsupported tier requested.', status: 400 };
     }
 
-    const activeCountRow = this.db
-      .prepare('SELECT COUNT(*) AS cnt FROM api_keys WHERE wallet = ? AND revoked_at IS NULL')
-      .get(wallet) as { cnt: number };
-    if (activeCountRow.cnt >= MAX_ACTIVE_KEYS_PER_WALLET) {
-      return {
-        ok: false,
-        code: 'key_limit_reached',
-        message: `Maximum ${MAX_ACTIVE_KEYS_PER_WALLET} active API keys per wallet. Revoke an unused key first.`,
-        status: 409
-      };
-    }
-
-    const spec = API_TIERS[effectiveTier];
     const id = `key_${randomBytes(10).toString('hex')}`;
     const rawKey = `hs_live_${randomBytes(24).toString('base64url')}`;
     const keyPrefix = rawKey.slice(0, 14);
@@ -357,8 +355,65 @@ export class HandshakeKeystore {
     const label = sanitizeLabel(options.label);
     const nowIso = new Date(nowMs).toISOString();
 
+    let effectiveTier: ApiTierId = 'explorer';
+    let expiresAtMs: number | null = null;
+    let spec = API_TIERS.explorer;
+
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      const entitlement = this.getWalletEntitlement(wallet, nowMs);
+      effectiveTier = entitlement.tier;
+      expiresAtMs = entitlement.expiresAt ? Date.parse(entitlement.expiresAt) : null;
+
+      if (requestedTier === 'pro_trial') {
+        if (entitlement.trialUsed) {
+          this.db.exec('ROLLBACK');
+          return {
+            ok: false,
+            code: 'trial_already_used',
+            message: 'The 14-day Pro trial has already been claimed for this wallet.',
+            status: 409
+          };
+        }
+        if (entitlement.tier === 'pro' || entitlement.tier === 'institutional') {
+          this.db.exec('ROLLBACK');
+          return {
+            ok: false,
+            code: 'already_upgraded',
+            message: `Wallet already holds an active ${API_TIERS[entitlement.tier].name} plan.`,
+            status: 409
+          };
+        }
+        effectiveTier = 'pro_trial';
+        expiresAtMs = nowMs + (API_TIERS.pro_trial.durationDays ?? 14) * 24 * 60 * 60 * 1000;
+      } else if (requestedTier === 'pro' || requestedTier === 'institutional') {
+        if (entitlement.tier !== requestedTier && !(entitlement.tier === 'institutional' && requestedTier === 'pro')) {
+          this.db.exec('ROLLBACK');
+          return {
+            ok: false,
+            code: 'payment_required',
+            message: `Activate ${API_TIERS[requestedTier].name} via Mainnet USDC billing before issuing a paid tier key.`,
+            status: 402
+          };
+        }
+      }
+
+      const activeCountRow = this.db
+        .prepare(
+          'SELECT COUNT(*) AS cnt FROM api_keys WHERE wallet = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)'
+        )
+        .get(wallet, nowMs) as { cnt: number };
+      if (activeCountRow.cnt >= MAX_ACTIVE_KEYS_PER_WALLET) {
+        this.db.exec('ROLLBACK');
+        return {
+          ok: false,
+          code: 'key_limit_reached',
+          message: `Maximum ${MAX_ACTIVE_KEYS_PER_WALLET} active API keys per wallet. Revoke an unused key first.`,
+          status: 409
+        };
+      }
+
+      spec = API_TIERS[effectiveTier];
       if (effectiveTier === 'pro_trial') {
         this.db
           .prepare(
@@ -403,10 +458,14 @@ export class HandshakeKeystore {
   listKeysWithUsage(wallet: string, nowMs = Date.now()): {
     entitlement: { tier: ApiTierId; expiresAt: string | null; trialUsed: boolean };
     monthKey: string;
+    walletMonthUsage: number;
     keys: ApiKeySummary[];
   } {
     const mKey = monthKeyFor(nowMs);
     const entitlement = this.getWalletEntitlement(wallet, nowMs);
+    const walletUsageRow = this.db
+      .prepare('SELECT requests FROM wallet_usage_monthly WHERE wallet = ? AND month_key = ?')
+      .get(wallet, mKey) as { requests: number } | undefined;
     const rows = this.db
       .prepare(
         `SELECT k.id, k.key_prefix, k.label, k.tier, k.rpm_limit, k.monthly_quota, k.created_at, k.expires_at, k.revoked_at,
@@ -429,9 +488,11 @@ export class HandshakeKeystore {
       month_usage: number;
     }>;
 
+    const sumKeyUsage = rows.reduce((sum, row) => sum + row.month_usage, 0);
     return {
       entitlement,
       monthKey: mKey,
+      walletMonthUsage: Math.max(walletUsageRow?.requests ?? 0, sumKeyUsage),
       keys: rows.map((row) => ({
         id: row.id,
         keyPrefix: row.key_prefix,
@@ -447,6 +508,14 @@ export class HandshakeKeystore {
     };
   }
 
+  private pruneRpmBuckets(nowMs: number): void {
+    for (const [wallet, timestamps] of this.rpmBuckets) {
+      const active = timestamps.filter((ts) => nowMs - ts < RPM_WINDOW_MS);
+      if (active.length === 0) this.rpmBuckets.delete(wallet);
+      else this.rpmBuckets.set(wallet, active);
+    }
+  }
+
   revokeApiKey(wallet: string, keyId: string, nowMs = Date.now()): KeystoreResult<{ id: string; revokedAt: string }> {
     const nowIso = new Date(nowMs).toISOString();
     const res = this.db
@@ -454,6 +523,14 @@ export class HandshakeKeystore {
       .run(nowIso, keyId.trim(), wallet);
     if (Number(res.changes) === 0) {
       return { ok: false, code: 'key_not_found', message: 'Active API key not found for this wallet.', status: 404 };
+    }
+    const remaining = this.db
+      .prepare(
+        'SELECT COUNT(*) AS cnt FROM api_keys WHERE wallet = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)'
+      )
+      .get(wallet, nowMs) as { cnt: number };
+    if (remaining.cnt === 0) {
+      this.rpmBuckets.delete(wallet);
     }
     return { ok: true, data: { id: keyId.trim(), revokedAt: nowIso } };
   }
@@ -467,6 +544,14 @@ export class HandshakeKeystore {
 
     if (!existing) {
       return { ok: false, code: 'key_not_found', message: 'Active API key not found for this wallet.', status: 404 };
+    }
+    if (existing.expires_at !== null && nowMs > existing.expires_at) {
+      return {
+        ok: false,
+        code: 'api_key_expired',
+        message: 'Expired API keys cannot be rotated. Issue a new key or renew your plan.',
+        status: 409
+      };
     }
 
     const newId = `key_${randomBytes(10).toString('hex')}`;
@@ -527,10 +612,7 @@ export class HandshakeKeystore {
     };
   }
 
-  authenticateAndMeterApiKey(
-    rawKey: string,
-    nowMs = Date.now()
-  ): KeystoreResult<{ keyId: string; wallet: string; tier: ApiTierId; rpmLimit: number; monthUsage: number; monthlyQuota: number }> {
+  checkApiKeyAccess(rawKey: string, nowMs = Date.now()): KeystoreResult<AuthorizedApiKey> {
     const trimmed = rawKey.trim();
     if (!trimmed.startsWith('hs_live_') || trimmed.length < 24) {
       return { ok: false, code: 'invalid_api_key', message: 'Invalid API key.', status: 401 };
@@ -556,12 +638,52 @@ export class HandshakeKeystore {
       return { ok: false, code: 'api_key_expired', message: 'API key term has expired.', status: 403 };
     }
 
-    const recent = (this.rpmBuckets.get(row.id) ?? []).filter((ts) => nowMs - ts < RPM_WINDOW_MS);
+    this.pruneRpmBuckets(nowMs);
+    const recent = this.rpmBuckets.get(row.wallet) ?? [];
     if (recent.length >= row.rpm_limit) {
       return {
         ok: false,
         code: 'rate_limited',
-        message: `Key rate limit (${row.rpm_limit} requests/min) exceeded.`,
+        message: `Wallet rate limit (${row.rpm_limit} requests/min) exceeded.`,
+        status: 429
+      };
+    }
+
+    const mKey = monthKeyFor(nowMs);
+    const current = this.db
+      .prepare('SELECT requests FROM wallet_usage_monthly WHERE wallet = ? AND month_key = ?')
+      .get(row.wallet, mKey) as { requests: number } | undefined;
+    const prevRequests = current?.requests ?? 0;
+    if (prevRequests >= row.monthly_quota) {
+      return {
+        ok: false,
+        code: 'monthly_quota_exceeded',
+        message: `Monthly lookup quota (${row.monthly_quota.toLocaleString('en-US')}) exceeded.`,
+        status: 429
+      };
+    }
+
+    return {
+      ok: true,
+      data: {
+        keyId: row.id,
+        wallet: row.wallet,
+        tier: row.tier,
+        rpmLimit: row.rpm_limit,
+        monthUsage: prevRequests,
+        monthlyQuota: row.monthly_quota
+      }
+    };
+  }
+
+  commitApiKeyUsage(access: AuthorizedApiKey, nowMs = Date.now()): KeystoreResult<AuthorizedApiKey> {
+    this.pruneRpmBuckets(nowMs);
+    const recent = this.rpmBuckets.get(access.wallet) ?? [];
+    if (recent.length >= access.rpmLimit) {
+      return {
+        ok: false,
+        code: 'rate_limited',
+        message: `Wallet rate limit (${access.rpmLimit} requests/min) exceeded.`,
         status: 429
       };
     }
@@ -570,25 +692,44 @@ export class HandshakeKeystore {
     this.db.exec('BEGIN IMMEDIATE');
     let nextUsage = 0;
     try {
+      const keyRow = this.db
+        .prepare('SELECT revoked_at, expires_at, monthly_quota FROM api_keys WHERE id = ? AND wallet = ?')
+        .get(access.keyId, access.wallet) as { revoked_at: string | null; expires_at: number | null; monthly_quota: number } | undefined;
+      if (!keyRow || keyRow.revoked_at !== null) {
+        this.db.exec('ROLLBACK');
+        return { ok: false, code: 'invalid_api_key', message: 'API key is invalid or revoked.', status: 401 };
+      }
+      if (keyRow.expires_at !== null && nowMs > keyRow.expires_at) {
+        this.db.exec('ROLLBACK');
+        return { ok: false, code: 'api_key_expired', message: 'API key term has expired.', status: 403 };
+      }
+
       const current = this.db
-        .prepare('SELECT requests FROM api_usage_monthly WHERE key_id = ? AND month_key = ?')
-        .get(row.id, mKey) as { requests: number } | undefined;
+        .prepare('SELECT requests FROM wallet_usage_monthly WHERE wallet = ? AND month_key = ?')
+        .get(access.wallet, mKey) as { requests: number } | undefined;
       const prevRequests = current?.requests ?? 0;
-      if (prevRequests >= row.monthly_quota) {
+      if (prevRequests >= keyRow.monthly_quota) {
         this.db.exec('ROLLBACK');
         return {
           ok: false,
           code: 'monthly_quota_exceeded',
-          message: `Monthly lookup quota (${row.monthly_quota.toLocaleString('en-US')}) exceeded.`,
+          message: `Monthly lookup quota (${keyRow.monthly_quota.toLocaleString('en-US')}) exceeded.`,
           status: 429
         };
       }
+
       this.db
         .prepare(
           `INSERT INTO api_usage_monthly (key_id, month_key, requests) VALUES (?, ?, 1)
            ON CONFLICT(key_id, month_key) DO UPDATE SET requests = requests + 1`
         )
-        .run(row.id, mKey);
+        .run(access.keyId, mKey);
+      this.db
+        .prepare(
+          `INSERT INTO wallet_usage_monthly (wallet, month_key, requests) VALUES (?, ?, 1)
+           ON CONFLICT(wallet, month_key) DO UPDATE SET requests = requests + 1`
+        )
+        .run(access.wallet, mKey);
       nextUsage = prevRequests + 1;
       this.db.exec('COMMIT');
     } catch (error) {
@@ -596,18 +737,20 @@ export class HandshakeKeystore {
       throw error;
     }
 
-    this.rpmBuckets.set(row.id, [...recent, nowMs]);
+    this.rpmBuckets.set(access.wallet, [...recent, nowMs]);
     return {
       ok: true,
       data: {
-        keyId: row.id,
-        wallet: row.wallet,
-        tier: row.tier,
-        rpmLimit: row.rpm_limit,
-        monthUsage: nextUsage,
-        monthlyQuota: row.monthly_quota
+        ...access,
+        monthUsage: nextUsage
       }
     };
+  }
+
+  authenticateAndMeterApiKey(rawKey: string, nowMs = Date.now()): KeystoreResult<AuthorizedApiKey> {
+    const check = this.checkApiKeyAccess(rawKey, nowMs);
+    if (!check.ok) return check;
+    return this.commitApiKeyUsage(check.data, nowMs);
   }
 
   createBillingIntent(wallet: string, tier: 'pro' | 'institutional', nowMs = Date.now()): KeystoreResult<BillingIntent> {
@@ -616,6 +759,15 @@ export class HandshakeKeystore {
     }
     if (tier !== 'pro' && tier !== 'institutional') {
       return { ok: false, code: 'invalid_tier', message: 'Billing tier must be pro or institutional.', status: 400 };
+    }
+    const entitlement = this.getWalletEntitlement(wallet, nowMs);
+    if (API_TIERS[entitlement.tier].rank > API_TIERS[tier].rank) {
+      return {
+        ok: false,
+        code: 'downgrade_not_supported',
+        message: `Wallet already holds an active ${API_TIERS[entitlement.tier].name} plan. Lower-tier checkout is disabled to protect remaining term.`,
+        status: 409
+      };
     }
     const spec = API_TIERS[tier];
     const id = randomBytes(12).toString('hex');
@@ -675,7 +827,7 @@ export class HandshakeKeystore {
       usdcMint: string;
       amountAtomic: number;
       expectedMemo: string;
-    }) => Promise<{ ok: true } | { ok: false; code: string; message: string }>,
+    }) => Promise<{ ok: true; blockTimeMs?: number | null } | { ok: false; code: string; message: string }>,
     nowMs = Date.now()
   ): Promise<KeystoreResult<{ intent: BillingIntent; entitlementTier: ApiTierId; expiresAt: string }>> {
     const sig = txSignature.trim();
@@ -706,12 +858,40 @@ export class HandshakeKeystore {
       return { ok: false, code: 'unknown_intent', message: 'Billing intent not found.', status: 404 };
     }
     if (row.status === 'confirmed') {
+      if (row.tx_signature === sig) {
+        const entitlement = this.getWalletEntitlement(wallet, nowMs);
+        return {
+          ok: true,
+          data: {
+            intent: {
+              id: row.id,
+              wallet: row.wallet,
+              tier: row.tier,
+              amountAtomic: row.amount_atomic,
+              priceUsdc: API_TIERS[row.tier].priceUsdc,
+              usdcMint: row.usdc_mint,
+              treasury: row.treasury,
+              memo: row.memo,
+              status: 'confirmed',
+              txSignature: sig,
+              createdAt: row.created_at,
+              expiresAt: new Date(row.expires_at).toISOString(),
+              confirmedAt: row.confirmed_at
+            },
+            entitlementTier: entitlement.tier,
+            expiresAt: entitlement.expiresAt ?? new Date(nowMs).toISOString()
+          }
+        };
+      }
       return { ok: false, code: 'already_confirmed', message: 'This checkout intent was already confirmed.', status: 409 };
     }
-    if (row.status !== 'pending' || nowMs > row.expires_at) {
-      return { ok: false, code: 'intent_expired', message: 'Billing intent is expired or cancelled.', status: 409 };
+    if (row.status === 'cancelled') {
+      return { ok: false, code: 'intent_cancelled', message: 'Billing intent was cancelled.', status: 409 };
     }
-    const replay = this.db.prepare('SELECT id FROM billing_intents WHERE tx_signature = ?').get(sig) as { id: string } | undefined;
+
+    const replay = this.db
+      .prepare('SELECT id FROM billing_intents WHERE tx_signature = ? AND id != ?')
+      .get(sig, row.id) as { id: string } | undefined;
     if (replay) {
       return { ok: false, code: 'signature_already_used', message: 'Transaction signature already applied.', status: 409 };
     }
@@ -728,30 +908,111 @@ export class HandshakeKeystore {
       return { ok: false, code: verified.code, message: verified.message, status: 422 };
     }
 
+    const expiredAtSubmit = row.status === 'expired' || nowMs > row.expires_at;
+    if (expiredAtSubmit) {
+      const landedMs = verified.blockTimeMs ?? null;
+      if (landedMs === null || landedMs > row.expires_at) {
+        if (row.status === 'pending') {
+          this.db.prepare("UPDATE billing_intents SET status = 'expired' WHERE id = ? AND status = 'pending'").run(row.id);
+        }
+        return {
+          ok: false,
+          code: 'intent_expired',
+          message: 'Billing intent expired before the on-chain USDC transfer landed.',
+          status: 409
+        };
+      }
+    }
+
     const confirmMs = Date.now();
     const confirmIso = new Date(confirmMs).toISOString();
-    const spec = API_TIERS[row.tier];
-    const currentEntitlement = this.getWalletEntitlement(wallet, confirmMs);
-    const baseTimeMs =
-      currentEntitlement.tier === row.tier && currentEntitlement.expiresAt
-        ? Math.max(confirmMs, Date.parse(currentEntitlement.expiresAt))
-        : confirmMs;
-    const nextExpiresMs = baseTimeMs + (spec.durationDays ?? 30) * 24 * 60 * 60 * 1000;
-    const nextExpiresIso = new Date(nextExpiresMs).toISOString();
+    const intentDurationMs = (API_TIERS[row.tier].durationDays ?? 30) * 24 * 60 * 60 * 1000;
+
+    let effectiveTier: ApiTierId = row.tier;
+    let nextExpiresMs = confirmMs + intentDurationMs;
 
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const replayInside = this.db.prepare('SELECT id FROM billing_intents WHERE tx_signature = ?').get(sig) as { id: string } | undefined;
+      const latestRow = this.db
+        .prepare('SELECT status, tx_signature, confirmed_at FROM billing_intents WHERE id = ? AND wallet = ?')
+        .get(row.id, wallet) as
+        | { status: 'pending' | 'confirmed' | 'cancelled' | 'expired'; tx_signature: string | null; confirmed_at: string | null }
+        | undefined;
+      if (!latestRow || latestRow.status === 'cancelled') {
+        this.db.exec('ROLLBACK');
+        return { ok: false, code: 'intent_race_conflict', message: 'Billing intent state changed concurrently.', status: 409 };
+      }
+      if (latestRow.status === 'confirmed') {
+        if (latestRow.tx_signature === sig) {
+          const entitlement = this.getWalletEntitlement(wallet, confirmMs);
+          this.db.exec('COMMIT');
+          return {
+            ok: true,
+            data: {
+              intent: {
+                id: row.id,
+                wallet,
+                tier: row.tier,
+                amountAtomic: row.amount_atomic,
+                priceUsdc: API_TIERS[row.tier].priceUsdc,
+                usdcMint: row.usdc_mint,
+                treasury: row.treasury,
+                memo: row.memo,
+                status: 'confirmed',
+                txSignature: sig,
+                createdAt: row.created_at,
+                expiresAt: new Date(row.expires_at).toISOString(),
+                confirmedAt: latestRow.confirmed_at
+              },
+              entitlementTier: entitlement.tier,
+              expiresAt: entitlement.expiresAt ?? new Date(confirmMs).toISOString()
+            }
+          };
+        }
+        this.db.exec('ROLLBACK');
+        return { ok: false, code: 'already_confirmed', message: 'This checkout intent was already confirmed.', status: 409 };
+      }
+
+      const replayInside = this.db
+        .prepare('SELECT id FROM billing_intents WHERE tx_signature = ? AND id != ?')
+        .get(sig, row.id) as { id: string } | undefined;
       if (replayInside) {
         this.db.exec('ROLLBACK');
         return { ok: false, code: 'signature_already_used', message: 'Transaction signature already applied.', status: 409 };
       }
+
+      const currentEntitlement = this.getWalletEntitlement(wallet, confirmMs);
+      const currentExpMs = currentEntitlement.expiresAt ? Date.parse(currentEntitlement.expiresAt) : confirmMs;
+      if (API_TIERS[currentEntitlement.tier].rank > API_TIERS[row.tier].rank) {
+        // Preserve active higher tier if an older lower-tier checkout landed concurrently.
+        effectiveTier = currentEntitlement.tier;
+        const creditMs = Math.floor(
+          (intentDurationMs * API_TIERS[row.tier].priceUsdc) / Math.max(1, API_TIERS[effectiveTier].priceUsdc)
+        );
+        nextExpiresMs = Math.max(confirmMs, currentExpMs) + creditMs;
+      } else if (currentEntitlement.tier === row.tier && currentEntitlement.expiresAt) {
+        nextExpiresMs = Math.max(confirmMs, currentExpMs) + intentDurationMs;
+      } else if (currentEntitlement.tier === 'pro' && row.tier === 'institutional' && currentEntitlement.expiresAt) {
+        const remProMs = Math.max(0, currentExpMs - confirmMs);
+        const creditMs = Math.floor((remProMs * API_TIERS.pro.priceUsdc) / API_TIERS.institutional.priceUsdc);
+        nextExpiresMs = confirmMs + intentDurationMs + creditMs;
+      }
+
+      const effectiveSpec = API_TIERS[effectiveTier];
       const updated = this.db
-        .prepare("UPDATE billing_intents SET status = 'confirmed', tx_signature = ?, confirmed_at = ? WHERE id = ? AND wallet = ? AND status = 'pending'")
+        .prepare(
+          "UPDATE billing_intents SET status = 'confirmed', tx_signature = ?, confirmed_at = ? WHERE id = ? AND wallet = ? AND status IN ('pending', 'expired')"
+        )
         .run(sig, confirmIso, row.id, wallet);
       if (Number(updated.changes) !== 1) {
         this.db.exec('ROLLBACK');
         return { ok: false, code: 'intent_race_conflict', message: 'Billing intent state changed concurrently.', status: 409 };
+      }
+
+      if (effectiveTier === 'institutional') {
+        this.db
+          .prepare("UPDATE billing_intents SET status = 'cancelled' WHERE wallet = ? AND id != ? AND status = 'pending' AND tier = 'pro'")
+          .run(wallet, row.id);
       }
 
       this.db
@@ -760,17 +1021,20 @@ export class HandshakeKeystore {
            VALUES (?, ?, ?, 1, ?)
            ON CONFLICT(wallet) DO UPDATE SET tier = excluded.tier, expires_at = excluded.expires_at, updated_at = excluded.updated_at`
         )
-        .run(wallet, row.tier, nextExpiresMs, confirmIso);
+        .run(wallet, effectiveTier, nextExpiresMs, confirmIso);
 
       this.db
-        .prepare('UPDATE api_keys SET tier = ?, rpm_limit = ?, monthly_quota = ?, expires_at = ? WHERE wallet = ? AND revoked_at IS NULL')
-        .run(row.tier, spec.rpmLimit, spec.monthlyQuota, nextExpiresMs, wallet);
+        .prepare(
+          'UPDATE api_keys SET tier = ?, rpm_limit = ?, monthly_quota = ?, expires_at = ? WHERE wallet = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)'
+        )
+        .run(effectiveTier, effectiveSpec.rpmLimit, effectiveSpec.monthlyQuota, nextExpiresMs, wallet, confirmMs);
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;
     }
 
+    const spec = API_TIERS[row.tier];
     return {
       ok: true,
       data: {
@@ -789,8 +1053,8 @@ export class HandshakeKeystore {
           expiresAt: new Date(row.expires_at).toISOString(),
           confirmedAt: confirmIso
         },
-        entitlementTier: row.tier,
-        expiresAt: nextExpiresIso
+        entitlementTier: effectiveTier,
+        expiresAt: new Date(nextExpiresMs).toISOString()
       }
     };
   }

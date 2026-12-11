@@ -3,9 +3,76 @@ import { getSharedKeystore } from './keystore';
 
 export const SESSION_COOKIE_NAME = 'handshake_session';
 
+const AUTH_WINDOW_MS = 60_000;
+const AUTH_LIMIT_PER_MIN = 20;
+const MAX_AUTH_CLIENTS = 5_000;
+const authBuckets = new Map<string, number[]>();
+
+export function checkAuthIpRateLimit(request: Request, now = Date.now()): NextResponse | null {
+  for (const [client, timestamps] of authBuckets) {
+    const active = timestamps.filter((ts) => now - ts < AUTH_WINDOW_MS);
+    if (active.length === 0) authBuckets.delete(client);
+    else authBuckets.set(client, active);
+  }
+
+  const client = request.headers.get('x-real-ip')?.trim() || 'anonymous';
+  const recent = authBuckets.get(client) ?? [];
+  if (recent.length >= AUTH_LIMIT_PER_MIN) {
+    const retryAfter = Math.max(1, Math.ceil((AUTH_WINDOW_MS - (now - recent[0])) / 1000));
+    return NextResponse.json(
+      { error: { code: 'rate_limited', message: 'Too many authentication attempts. Please retry shortly.' } },
+      { status: 429, headers: { 'retry-after': String(retryAfter) } }
+    );
+  }
+  if (!authBuckets.has(client) && authBuckets.size >= MAX_AUTH_CLIENTS) {
+    return NextResponse.json(
+      { error: { code: 'rate_limit_capacity', message: 'Authentication capacity temporarily full. Please retry shortly.' } },
+      { status: 429, headers: { 'retry-after': '60' } }
+    );
+  }
+  authBuckets.set(client, [...recent, now]);
+  return null;
+}
+
 export async function readBoundedJson(request: Request, maxBytes = 16_384): Promise<Record<string, unknown> | null> {
-  const raw = await request.text();
-  if (Buffer.byteLength(raw, 'utf8') > maxBytes) return null;
+  const declaredLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    return null;
+  }
+
+  let raw = '';
+  if (request.body) {
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel().catch(() => undefined);
+            return null;
+          }
+          chunks.push(value);
+        }
+      }
+    } catch {
+      return null;
+    }
+    const merged = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    raw = new TextDecoder('utf-8', { fatal: false }).decode(merged);
+  } else {
+    raw = await request.text();
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) return null;
+  }
+
   if (!raw.trim()) return {};
   try {
     const parsed = JSON.parse(raw) as unknown;

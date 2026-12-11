@@ -1,4 +1,10 @@
-import { Connection, PublicKey, type ParsedInstruction, type PartiallyDecodedInstruction } from '@solana/web3.js';
+import {
+  Connection,
+  PublicKey,
+  type ParsedInstruction,
+  type ParsedTransactionWithMeta,
+  type PartiallyDecodedInstruction
+} from '@solana/web3.js';
 import { getAssociatedTokenAddressSync } from '@solana/spl-token';
 
 const MEMO_PROGRAM_IDS = new Set([
@@ -18,7 +24,9 @@ export interface VerifyUsdcParams {
   expectedMemo: string;
 }
 
-export type VerifyUsdcResult = { ok: true } | { ok: false; code: string; message: string };
+export type VerifyUsdcResult =
+  | { ok: true; blockTimeMs: number | null }
+  | { ok: false; code: string; message: string };
 
 function isParsedInstruction(ix: ParsedInstruction | PartiallyDecodedInstruction): ix is ParsedInstruction {
   return 'parsed' in ix;
@@ -34,10 +42,10 @@ function extractMemo(ix: ParsedInstruction | PartiallyDecodedInstruction): strin
 
 export async function verifyUsdcTransferOnChain(params: VerifyUsdcParams): Promise<VerifyUsdcResult> {
   const rpcUrl = params.rpcUrl ?? process.env.SOLANA_MAINNET_RPC_URL ?? 'https://api.mainnet-beta.solana.com';
-  const connection = new Connection(rpcUrl, 'confirmed');
 
-  let tx;
+  let tx: ParsedTransactionWithMeta | null;
   try {
+    const connection = new Connection(rpcUrl, 'confirmed');
     tx = await connection.getParsedTransaction(params.signature, {
       commitment: 'confirmed',
       maxSupportedTransactionVersion: 0
@@ -46,6 +54,13 @@ export async function verifyUsdcTransferOnChain(params: VerifyUsdcParams): Promi
     return { ok: false, code: 'rpc_unavailable', message: 'Unable to reach Solana RPC to verify transaction.' };
   }
 
+  return verifyParsedUsdcTransaction(tx, params);
+}
+
+export function verifyParsedUsdcTransaction(
+  tx: ParsedTransactionWithMeta | null,
+  params: Omit<VerifyUsdcParams, 'rpcUrl' | 'signature'>
+): VerifyUsdcResult {
   if (!tx) {
     return { ok: false, code: 'tx_not_found', message: 'Confirmed transaction was not found yet.' };
   }
@@ -62,8 +77,20 @@ export async function verifyUsdcTransferOnChain(params: VerifyUsdcParams): Promi
 
   const treasuryAta = getAssociatedTokenAddressSync(
     new PublicKey(params.usdcMint),
-    new PublicKey(params.treasury)
+    new PublicKey(params.treasury),
+    true
   ).toBase58();
+
+  const treasuryAtaIndex = tx.transaction.message.accountKeys.findIndex(
+    (k) => k.pubkey.toBase58() === treasuryAta
+  );
+  if (treasuryAtaIndex === -1) {
+    return {
+      ok: false,
+      code: 'treasury_ata_missing',
+      message: 'Transaction did not touch the treasury USDC associated token account.'
+    };
+  }
 
   const allInstructions: Array<ParsedInstruction | PartiallyDecodedInstruction> = [
     ...tx.transaction.message.instructions,
@@ -108,18 +135,21 @@ export async function verifyUsdcTransferOnChain(params: VerifyUsdcParams): Promi
     };
   }
 
-  // Confirm treasury ATA token balance actually increased by at least amountAtomic.
   const preEntry = tx.meta?.preTokenBalances?.find(
-    (b) => b.owner === params.treasury && b.mint === params.usdcMint
+    (b) => b.accountIndex === treasuryAtaIndex && b.mint === params.usdcMint
   );
   const postEntry = tx.meta?.postTokenBalances?.find(
-    (b) => b.owner === params.treasury && b.mint === params.usdcMint
+    (b) => b.accountIndex === treasuryAtaIndex && b.mint === params.usdcMint
   );
+  if (!postEntry) {
+    return { ok: false, code: 'balance_delta_insufficient', message: 'Treasury USDC ATA post-balance was missing.' };
+  }
   const preAmount = BigInt(preEntry?.uiTokenAmount?.amount ?? '0');
-  const postAmount = BigInt(postEntry?.uiTokenAmount?.amount ?? '0');
+  const postAmount = BigInt(postEntry.uiTokenAmount?.amount ?? '0');
   if (postAmount - preAmount < BigInt(params.amountAtomic)) {
     return { ok: false, code: 'balance_delta_insufficient', message: 'Treasury USDC balance delta was insufficient.' };
   }
 
-  return { ok: true };
+  const blockTimeMs = typeof tx.blockTime === 'number' && Number.isFinite(tx.blockTime) ? tx.blockTime * 1000 : null;
+  return { ok: true, blockTimeMs };
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { buildSignalCard, createDefaultSignalProviders, isCanonicalSolanaMint } from '../../../../lib/signal-card';
 import { extractApiKey } from '../../../../server/lib/billing/http';
-import { getSharedKeystore } from '../../../../server/lib/billing/keystore';
+import { getSharedKeystore, type AuthorizedApiKey } from '../../../../server/lib/billing/keystore';
 
 export const runtime = 'nodejs';
 
@@ -33,19 +33,16 @@ export async function GET(request: Request, context: { params: Promise<{ mint: s
   }
 
   const rawApiKey = extractApiKey(request);
-  let keyHeaders: Record<string, string> | undefined;
+  let pendingAccess: AuthorizedApiKey | null = null;
+  let anonymousAdmission: { client: string; timestamps: number[] } | null = null;
 
   if (rawApiKey !== null) {
-    const auth = getSharedKeystore().authenticateAndMeterApiKey(rawApiKey);
+    const auth = getSharedKeystore().checkApiKeyAccess(rawApiKey);
     if (!auth.ok) {
       const headers = auth.status === 429 ? { 'retry-after': '60' } : undefined;
       return NextResponse.json({ error: { code: auth.code, message: auth.message } }, { status: auth.status, headers });
     }
-    keyHeaders = {
-      'x-handshake-tier': auth.data.tier,
-      'x-ratelimit-limit': String(auth.data.rpmLimit),
-      'x-quota-remaining': String(Math.max(0, auth.data.monthlyQuota - auth.data.monthUsage))
-    };
+    pendingAccess = auth.data;
   } else {
     const client = request.headers.get('x-real-ip')?.trim() || 'anonymous';
     const configuredLimit = Number(process.env.SIGNAL_RATE_LIMIT_PER_MINUTE ?? DEFAULT_RATE_LIMIT);
@@ -66,7 +63,7 @@ export async function GET(request: Request, context: { params: Promise<{ mint: s
         { status: 429, headers: { 'retry-after': '60' } }
       );
     }
-    clientRequests.set(client, [...recent, now]);
+    anonymousAdmission = { client, timestamps: [...recent, now] };
   }
 
   if (activeLookups >= MAX_ACTIVE_LOOKUPS) {
@@ -74,6 +71,22 @@ export async function GET(request: Request, context: { params: Promise<{ mint: s
       { error: { code: 'lookup_capacity', message: 'Verification capacity is temporarily full. Please retry shortly.' } },
       { status: 429, headers: { 'retry-after': '2' } }
     );
+  }
+
+  let keyHeaders: Record<string, string> | undefined;
+  if (pendingAccess !== null) {
+    const metered = getSharedKeystore().commitApiKeyUsage(pendingAccess);
+    if (!metered.ok) {
+      const headers = metered.status === 429 ? { 'retry-after': '60' } : undefined;
+      return NextResponse.json({ error: { code: metered.code, message: metered.message } }, { status: metered.status, headers });
+    }
+    keyHeaders = {
+      'x-handshake-tier': metered.data.tier,
+      'x-ratelimit-limit': String(metered.data.rpmLimit),
+      'x-quota-remaining': String(Math.max(0, metered.data.monthlyQuota - metered.data.monthUsage))
+    };
+  } else if (anonymousAdmission !== null) {
+    clientRequests.set(anonymousAdmission.client, anonymousAdmission.timestamps);
   }
 
   activeLookups += 1;

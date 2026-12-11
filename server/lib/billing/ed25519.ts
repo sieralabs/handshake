@@ -39,7 +39,10 @@ export function verifyWalletSignature(walletBase58: string, message: string, sig
   }
   if (walletBytes.length !== 32) return false;
 
-  const sigBytes = decodeBase58Fixed(signatureBase58.trim(), 64);
+  const trimmedSig = signatureBase58.trim();
+  if (trimmedSig.length === 0 || trimmedSig.length > 88) return false;
+
+  const sigBytes = decodeBase58Fixed(trimmedSig, 64);
   if (!sigBytes) return false;
 
   try {
