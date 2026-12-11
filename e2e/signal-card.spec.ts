@@ -269,9 +269,10 @@ test.describe('Signal Card browser flow', () => {
     await expect(card.getByText('Freeze authority active')).toBeVisible();
     await expect(card.getByText('$1.00', { exact: true })).toBeVisible();
     await expect(card.getByText('Top-10 Holders (41.0% of supply)')).toBeVisible();
-    await expect(card.getByText('via CoinGecko')).toBeVisible();
+    await expect(card.getByText('via Solana RPC')).toBeVisible();
     await expect(card.getByText('Token Standard')).toBeVisible();
     await expect(card.getByText('Total Supply')).toBeVisible();
+    await expect(card.getByText('1M', { exact: true })).toBeVisible();
     await expect(card.getByRole('link', { name: 'CoinGecko' })).toHaveAttribute('href', 'https://www.coingecko.com/en/api');
     expect(requestedMints).toEqual([USDC]);
   });
