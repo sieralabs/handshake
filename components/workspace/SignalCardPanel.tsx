@@ -332,7 +332,7 @@ export function SignalCardPanel({
               <span>
                 Top-10 Holders{' '}
                 {typeof result?.onChain?.top10Share === 'number'
-                  ? `(${(result.onChain.top10Share * 100).toFixed(1)}%)`
+                  ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
                   : ''}
               </span>
               {typeof result?.onChain?.top10Share === 'number' ? (
