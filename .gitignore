@@ -26,3 +26,7 @@ pnpm-debug.log*
 .vscode/
 .idea/
 .DS_Store
+
+# Local SQLite store
+.data/
+*.sqlite*
