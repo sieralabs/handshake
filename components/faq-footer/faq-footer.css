@@ -3,20 +3,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-top: 34px;
-  padding: 24px 28px;
-  border: 1px solid #c3dccb;
-  border-radius: 12px;
-  background: #e9f4ec;
+  margin-top: 38px;
+  padding: 28px 30px;
+  border: 1px solid rgba(94, 234, 212, 0.24);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(94, 234, 212, 0.08) 0%, var(--card) 68%);
 }
 
 .team-cta h2 {
-  font-size: 19px;
+  font-size: 21px;
 }
 
 .team-cta p:not(.card-kicker) {
-  margin: 6px 0 0;
-  color: #53665b;
+  margin: 7px 0 0;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -31,14 +31,15 @@
   display: grid;
   grid-template-columns: 0.75fr 1.25fr;
   gap: 44px;
-  margin: 0 0 34px;
-  padding: 34px 0;
+  margin: 34px 0;
+  padding: 38px 0;
   border-top: 1px solid var(--line);
 }
 
 .faq-heading h2 {
-  max-width: 260px;
-  font-size: 28px;
+  max-width: 280px;
+  font-size: 30px;
+  margin-top: 8px;
 }
 
 .faq-list {
@@ -54,10 +55,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 17px 0;
+  padding: 18px 0;
   color: var(--ink);
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 14px;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
 }
@@ -90,9 +91,9 @@ footer {
   flex-wrap: wrap;
   align-items: center;
   gap: 14px 18px;
-  padding: 20px 0 32px;
+  padding: 22px 0 36px;
   border-top: 1px solid var(--line);
-  color: #7c8b83;
+  color: var(--muted);
   font: 500 10px var(--mono);
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -110,24 +111,24 @@ footer a:hover {
 .footer-rule {
   width: 36px;
   height: 1px;
-  background: #cbd5ce;
+  background: var(--line-strong);
 }
 
 @media (max-width: 760px) {
   .team-cta {
     flex-direction: column;
     align-items: flex-start;
-    padding: 20px 18px;
+    padding: 22px 20px;
   }
 
   .faq-section {
     display: block;
-    padding: 26px 0;
+    padding: 28px 0;
   }
 
   .faq-heading h2 {
     max-width: none;
     margin-bottom: 18px;
-    font-size: 24px;
+    font-size: 26px;
   }
 }

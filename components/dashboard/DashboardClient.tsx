@@ -574,7 +574,9 @@ export function DashboardClient() {
           <span className="eyebrow-dot" />
           Sign-In With Solana (Ed25519) · Mainnet USDC Billing
         </p>
-        <h1>API Keys &amp; Usage Console.</h1>
+        <h1>
+          API Keys &amp; <em>Usage Console.</em>
+        </h1>
         <p className="dash-subtitle">
           Issue free Explorer keys, activate a 14-day Pro trial, inspect monthly request telemetry, or upgrade tiers
           directly on-chain with Solana Mainnet USDC.
@@ -584,30 +586,64 @@ export function DashboardClient() {
       {loadingSession && <p className="dash-loading">Checking wallet session…</p>}
 
       {!loadingSession && !sessionWallet && (
-        <section className="dash-auth-card" aria-label="Wallet authentication">
-          <div className="dash-auth-head">
-            <span className="dash-pill">Zero Passwords · Off-Chain Ed25519</span>
-            {requestedTier && <span className="dash-pill dash-pill-accent">Selected: {requestedTier}</span>}
-          </div>
-          <h2>Connect your Solana wallet to continue</h2>
-          <p>
-            Authentication signs a domain-bound challenge message off-chain. No transaction is created and zero gas fees
-            are spent to open your developer console.
-          </p>
-          <div className="dash-auth-actions">
-            <button type="button" className="dash-btn-primary" disabled={authBusy} onClick={() => void signInWithWallet('Solflare')}>
-              {authBusy ? 'Waiting for signature…' : 'Sign in with Solflare →'}
-            </button>
-            <button type="button" className="dash-btn-secondary" disabled={authBusy} onClick={() => void signInWithWallet()}>
-              Connect Phantom / Wallet Standard
-            </button>
-          </div>
-          {authError && (
-            <p className="dash-alert" role="alert">
-              {authError}
+        <div className="dash-auth-portal">
+          <section className="dash-auth-card" aria-label="Wallet authentication">
+            <div className="dash-auth-head">
+              <span className="dash-pill">Zero Passwords · Off-Chain Ed25519</span>
+              {requestedTier && <span className="dash-pill dash-pill-accent">Selected: {requestedTier}</span>}
+            </div>
+            <h2>Connect your Solana wallet to continue</h2>
+            <p>
+              Authentication signs a domain-bound challenge message off-chain. No transaction is created and zero gas fees
+              are spent to open your developer console.
             </p>
-          )}
-        </section>
+            <div className="dash-auth-actions">
+              <button type="button" className="dash-btn-primary" disabled={authBusy} onClick={() => void signInWithWallet('Solflare')}>
+                {authBusy ? 'Waiting for signature…' : 'Sign in with Solflare →'}
+              </button>
+              <button type="button" className="dash-btn-secondary" disabled={authBusy} onClick={() => void signInWithWallet()}>
+                Connect Phantom / Wallet Standard
+              </button>
+            </div>
+            {authError && (
+              <p className="dash-alert" role="alert">
+                {authError}
+              </p>
+            )}
+          </section>
+
+          <aside className="dash-panel dash-spec-card" aria-label="Console capabilities">
+            <p className="card-kicker">API TIERS &amp; SETTLEMENT</p>
+            <h2>What unlocks after Ed25519 sign-in</h2>
+            <div className="dash-spec-list">
+              <div className="dash-spec-row">
+                <div>
+                  <strong>Explorer Sandbox</strong>
+                  <small>30 RPM · 10,000 lookups/mo · Free forever</small>
+                </div>
+                <span className="dash-pill dash-pill-accent">0 USDC</span>
+              </div>
+              <div className="dash-spec-row">
+                <div>
+                  <strong>Pro 14-Day Free Trial</strong>
+                  <small>300 RPM · 100,000 lookups/mo · 1× per wallet</small>
+                </div>
+                <span className="dash-pill dash-pill-accent">14d Free</span>
+              </div>
+              <div className="dash-spec-row">
+                <div>
+                  <strong>Pro &amp; Institutional Passes</strong>
+                  <small>Up to 1,500 RPM · 2M lookups/mo via Mainnet USDC</small>
+                </div>
+                <span className="dash-pill">49 / 499 USDC</span>
+              </div>
+            </div>
+            <div className="dash-spec-foot">
+              <span>Mainnet USDC · Memo-Bound Settlement</span>
+              <span>GET /api/signal/:mint</span>
+            </div>
+          </aside>
+        </div>
       )}
 
       {!loadingSession && sessionWallet && !overview && (

@@ -3,14 +3,14 @@
   flex-direction: column;
   padding: 26px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--card);
 }
 
 @media (min-width: 961px) {
   .result-card {
     position: sticky;
-    top: 20px;
+    top: 90px;
   }
 }
 
@@ -44,22 +44,24 @@
 
 .state-partial .state-dot {
   background: var(--amber);
+  box-shadow: none;
 }
 
 .state-unavailable .state-dot {
   background: var(--red);
+  box-shadow: none;
 }
 
 .result-card.result-genuine {
-  border-color: #b7dec7;
+  border-color: rgba(94, 234, 212, 0.36);
 }
 
 .result-card.result-risk {
-  border-color: #ecc0c0;
+  border-color: rgba(251, 113, 133, 0.4);
 }
 
 .result-card.result-caution {
-  border-color: #ebc3ab;
+  border-color: rgba(245, 185, 99, 0.4);
 }
 
 .signal-top-row {
@@ -78,17 +80,32 @@
 }
 
 .token-avatar {
+  position: relative;
+  overflow: hidden;
   flex: none;
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  object-fit: cover;
+  border: 1px solid rgba(94, 234, 212, 0.3);
   background: var(--green-soft);
   display: grid;
   place-items: center;
-  color: var(--dark);
-  font: 700 14px var(--mono);
+  color: var(--green);
+  font: 700 13px var(--mono);
+}
+
+.token-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.token-avatar-img.is-loaded {
+  opacity: 1;
 }
 
 .token-title-wrap {
@@ -97,27 +114,31 @@
 
 .token-title-wrap h3 {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--disp);
+  font-size: 19px;
   letter-spacing: -0.02em;
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  color: var(--ink);
 }
 
 .ticker-tag {
   padding: 2px 7px;
   border-radius: 5px;
-  background: #edf2ee;
-  color: var(--ink);
+  border: 1px solid var(--line);
+  background: var(--panel-2);
+  color: var(--ink-2);
   font: 500 11px var(--mono);
 }
 
 .mint-sub {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 5px;
   color: var(--muted);
   font: 400 11px var(--mono);
 }
@@ -161,29 +182,25 @@
   align-items: center;
   gap: 12px;
   margin-top: 16px;
-  padding: 12px 14px;
+  padding: 13px 14px;
   border-radius: 10px;
-  background: #f6f8f6;
+  background: var(--panel-2);
   border: 1px solid var(--line);
 }
 
 .result-genuine .signal-verdict-banner {
   background: var(--green-soft);
-  border-color: #bfe2cc;
+  border-color: rgba(94, 234, 212, 0.32);
 }
 
 .result-risk .signal-verdict-banner {
   background: var(--red-bg);
-  border-color: #ecc0c0;
+  border-color: rgba(251, 113, 133, 0.34);
 }
 
 .result-caution .signal-verdict-banner {
   background: var(--amber-bg);
-  border-color: #f0cab3;
-}
-
-.result-unknown .signal-verdict-banner {
-  background: #f2f4f3;
+  border-color: rgba(245, 185, 99, 0.34);
 }
 
 .verdict-icon {
@@ -194,34 +211,36 @@
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 14px;
-  background: #fff;
-  border: 1px solid var(--line);
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
 }
 
 .result-genuine .verdict-icon {
   color: var(--green);
-  border-color: #9fd3b3;
+  border-color: rgba(94, 234, 212, 0.45);
 }
 
 .result-risk .verdict-icon {
   color: var(--red);
-  border-color: #e5a7a7;
+  border-color: rgba(251, 113, 133, 0.45);
 }
 
 .result-caution .verdict-icon {
   color: var(--amber);
-  border-color: #eab392;
+  border-color: rgba(245, 185, 99, 0.45);
 }
 
 .signal-verdict-banner strong {
   display: block;
   font-size: 13px;
+  color: var(--ink);
 }
 
 .signal-verdict-banner p {
   margin: 2px 0 0;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -234,10 +253,10 @@
 }
 
 .metric-box {
-  padding: 10px 12px;
+  padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fafbf9;
+  border-radius: 10px;
+  background: var(--panel-2);
 }
 
 .metric-box span {
@@ -265,10 +284,10 @@
 
 .sparkline-box {
   margin-top: 14px;
-  padding: 12px 14px;
+  padding: 13px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fafbf9;
+  background: var(--panel-2);
 }
 
 .sparkline-head {
@@ -288,16 +307,16 @@
 
 .onchain-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 12px;
 }
 
 .onchain-pill-box {
-  padding: 10px 12px;
+  padding: 11px 13px;
   border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
+  border-radius: 10px;
+  background: var(--panel-2);
 }
 
 .onchain-pill-box span {
@@ -311,22 +330,23 @@
 .onchain-pill-box strong {
   display: inline-block;
   margin-top: 5px;
-  font: 600 11px var(--mono);
+  font: 600 12px var(--mono);
+  color: var(--ink);
 }
 
 .auth-safe {
-  color: var(--green);
+  color: var(--green) !important;
 }
 
 .auth-warn {
-  color: var(--amber);
+  color: var(--amber) !important;
 }
 
 .conc-bar {
-  margin-top: 6px;
+  margin-top: 8px;
   height: 5px;
   border-radius: 999px;
-  background: #e4ebe6;
+  background: rgba(243, 245, 248, 0.1);
   overflow: hidden;
 }
 
@@ -365,10 +385,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fff;
+  border-radius: 9px;
+  background: var(--panel-2);
 }
 
 .check-left {
@@ -407,6 +427,7 @@
 .check-left strong {
   display: block;
   font-size: 12px;
+  color: var(--ink);
 }
 
 .check-left small {
@@ -426,7 +447,7 @@
 .card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 16px;
+  gap: 8px;
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
@@ -434,17 +455,21 @@
 
 .card-actions button,
 .card-actions a {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--green);
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(243, 245, 248, 0.04);
+  color: var(--ink-2);
   text-decoration: none;
   font: 500 11px var(--mono);
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .card-actions button:hover,
 .card-actions a:hover {
-  text-decoration: underline;
+  border-color: rgba(94, 234, 212, 0.45);
+  background: var(--green-soft);
+  color: var(--green);
 }
 
 .empty-lanes {
@@ -470,10 +495,10 @@
   display: flex;
   align-items: flex-start;
   gap: 11px;
-  padding: 11px 13px;
+  padding: 12px 13px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fafbf9;
+  background: var(--panel-2);
 }
 
 .lane-num {
@@ -488,6 +513,7 @@
 .lane-item strong {
   display: block;
   font-size: 12px;
+  color: var(--ink);
 }
 
 .lane-item p {
@@ -499,10 +525,10 @@
 
 .api-snippet-box {
   margin-top: 14px;
-  padding: 11px 13px;
+  padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f6f8f6;
+  background: var(--panel-2);
 }
 
 .api-snippet-head {
@@ -517,7 +543,7 @@
 
 .api-snippet-box code {
   display: block;
-  color: var(--ink);
+  color: var(--green);
   font: 500 11px var(--mono);
   overflow-wrap: anywhere;
 }
@@ -534,7 +560,7 @@
 .spinner {
   width: 18px;
   height: 18px;
-  border: 2px solid #a8cdb0;
+  border: 2px solid rgba(94, 234, 212, 0.2);
   border-top-color: var(--green);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -547,28 +573,29 @@
 }
 
 .toast {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   padding: 9px 12px;
   border-radius: 8px;
-  background: var(--dark);
-  color: #fff;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  background: var(--green-soft);
+  color: var(--green);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
 
 .holders-unavailable {
-  color: var(--muted);
-  font-size: 11px;
+  color: var(--muted) !important;
+  font-size: 11px !important;
 }
 
 .data-attribution {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-size: 11px;
   color: var(--muted);
 }
 
 .data-attribution a {
-  color: inherit;
+  color: var(--ink-2);
   text-decoration: underline;
 }
 
@@ -577,8 +604,13 @@
     padding: 20px 18px;
   }
 
-  .metric-grid,
-  .onchain-grid {
+  .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .onchain-grid {
+    grid-template-columns: 1fr;
   }
 }

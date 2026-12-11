@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import './signal-card.css';
 import type { TokenVerificationResult } from '../../lib/handshake-service';
 import type { SignalCheck } from '../../lib/signal-card';
@@ -78,6 +79,11 @@ export function SignalCardPanel({
   onShare,
   onClear
 }: SignalCardPanelProps) {
+  const [loadedImageUrl, setLoadedImageUrl] = useState<string | null>(null);
+  const avatarLabel = (result?.symbol ?? result?.tokenName ?? '?').slice(0, 3).toUpperCase();
+  const showImage = Boolean(result?.status === 'Genuine' && result.imageUrl && !imgFailed);
+  const imageReady = showImage && loadedImageUrl === result?.imageUrl;
+
   return (
     <div id="lanes" className={`result-card result-${state}`} aria-live="polite">
       <div className="result-top">
@@ -157,19 +163,19 @@ export function SignalCardPanel({
         <>
           <div className="signal-top-row">
             <div className="token-identity-head">
-              {result?.status === 'Genuine' && result.imageUrl && !imgFailed ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={result.imageUrl}
-                  alt={result.tokenName ?? 'Token logo'}
-                  className="token-avatar"
-                  onError={onImageError}
-                />
-              ) : (
-                <div className="token-avatar" aria-hidden="true">
-                  {(result?.symbol ?? result?.tokenName ?? '?').slice(0, 3).toUpperCase()}
-                </div>
-              )}
+              <div className="token-avatar" aria-hidden="true">
+                <span>{avatarLabel}</span>
+                {showImage && result?.imageUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={result.imageUrl}
+                    alt={result.tokenName ?? 'Token logo'}
+                    className={`token-avatar-img ${imageReady ? 'is-loaded' : ''}`}
+                    onLoad={() => setLoadedImageUrl(result.imageUrl ?? null)}
+                    onError={onImageError}
+                  />
+                )}
+              </div>
               <div className="token-title-wrap">
                 <h3>
                   <span>{result?.tokenName ?? 'Unrecognized Mint'}</span>
@@ -200,13 +206,13 @@ export function SignalCardPanel({
             <div className="score-badge" title="Trust score based on CoinGecko & Helius evidence">
               <div className="score-ring">
                 <svg width="50" height="50" viewBox="0 0 50 50">
-                  <circle cx="25" cy="25" r={ringRadius} fill="none" stroke="#e4ebe6" strokeWidth="4.5" />
+                  <circle cx="25" cy="25" r={ringRadius} fill="none" stroke="rgba(243, 245, 248, 0.1)" strokeWidth="4.5" />
                   <circle
                     cx="25"
                     cy="25"
                     r={ringRadius}
                     fill="none"
-                    stroke={state === 'genuine' ? '#146947' : state === 'risk' ? '#b43636' : state === 'caution' ? '#b45a2d' : '#7f8c86'}
+                    stroke={state === 'genuine' ? '#5eead4' : state === 'risk' ? '#fb7185' : state === 'caution' ? '#f5b963' : '#7b828d'}
                     strokeWidth="4.5"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
@@ -283,7 +289,7 @@ export function SignalCardPanel({
                 >
                   <polyline
                     fill="none"
-                    stroke="#146947"
+                    stroke="#5eead4"
                     strokeWidth="2"
                     strokeLinejoin="round"
                     strokeLinecap="round"

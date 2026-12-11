@@ -8,7 +8,9 @@ export function HeroSection() {
           <span className="eyebrow-dot" />
           Pre-Sign Token Verification · Solana Mainnet
         </p>
-        <h1>See the signal before you sign.</h1>
+        <h1>
+          See the signal <em>before you sign.</em>
+        </h1>
         <p className="subtitle">
           Verify any canonical Solana mint before tokens move. Handshake cross-checks CoinGecko market context, Helius
           on-chain authorities, and an exact-byte SPL transfer builder before your wallet prompts to sign.
