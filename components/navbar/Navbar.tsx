@@ -72,6 +72,9 @@ export function Navbar({ wallet = null, connecting = false, onConnect, onOpenSea
             <Link href="/architecture" className={`nav-item ${pathname === '/architecture' ? 'is-active' : ''}`}>
               architecture
             </Link>
+            <Link href="/docs" className={`nav-item ${pathname === '/docs' ? 'is-active' : ''}`}>
+              docs
+            </Link>
             {onHome ? (
               <a href="#pricing" className="nav-item">
                 pricing

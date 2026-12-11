@@ -366,6 +366,20 @@ test.describe('Share link', () => {
     await expect(page).toHaveURL(/\/architecture#surfaces$/);
     await expect(page.locator('#surfaces')).toBeVisible();
   });
+
+  test('renders documentation, terms, and privacy pages cleanly', async ({ page }) => {
+    await installFixtures(page);
+    await page.goto('/docs');
+    await expect(page.getByRole('heading', { name: 'What is handshake' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'docs' }).getByRole('button', { name: 'Signal API reference' }).click();
+    await expect(page.getByRole('heading', { name: 'Signal API reference' })).toBeVisible();
+
+    await page.goto('/terms');
+    await expect(page.getByRole('heading', { name: 'the terms.' })).toBeVisible();
+
+    await page.goto('/privacy');
+    await expect(page.getByRole('heading', { name: 'privacy.' })).toBeVisible();
+  });
 });
 
 test.describe('Pricing', () => {

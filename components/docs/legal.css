@@ -1,0 +1,78 @@
+.legal-shell {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 40px 24px 72px;
+}
+
+.legal-shell h1 {
+  margin: 0 0 10px;
+  font-family: var(--disp);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  letter-spacing: -0.03em;
+  color: var(--cream-50);
+}
+
+.legal-updated {
+  margin: 0 0 28px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line-hair);
+  color: var(--cream-500);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.legal-shell h2 {
+  margin: 26px 0 8px;
+  font-family: var(--disp);
+  font-size: 1.28rem;
+  letter-spacing: -0.02em;
+  color: var(--cream-50);
+}
+
+.legal-shell p {
+  margin: 0 0 12px;
+  color: var(--cream-300);
+  font-size: 14.5px;
+  line-height: 1.7;
+}
+
+.legal-shell ul {
+  margin: 8px 0 14px;
+  padding-left: 20px;
+  display: grid;
+  gap: 7px;
+}
+
+.legal-shell li {
+  color: var(--cream-300);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.legal-shell strong {
+  color: var(--cream-50);
+}
+
+.legal-shell code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-850);
+  color: var(--cream-200);
+  font: 500 12px var(--mono);
+}
+
+.legal-shell a {
+  color: var(--ember-400);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legal-back-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-hair);
+}
