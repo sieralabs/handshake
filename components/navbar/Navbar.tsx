@@ -16,6 +16,7 @@ interface NavbarProps {
 
 export function Navbar({ wallet = null, connecting = false, onConnect, onOpenSearch }: NavbarProps) {
   const pathname = usePathname();
+  const onHome = pathname === '/';
   const connectedAddress = wallet ? walletAddress(wallet) ?? wallet.account.address : null;
 
   useEffect(() => {
@@ -30,32 +31,56 @@ export function Navbar({ wallet = null, connecting = false, onConnect, onOpenSea
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [onOpenSearch]);
 
+  const logoMark = (
+    <>
+      <span className="logo-flame" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <rect x="2" y="2" width="20" height="20" rx="6" fill="rgba(255,150,64,0.14)" stroke="rgba(255,150,64,0.65)" strokeWidth="1.4" />
+          <path d="M8.5 14.5L12 11L15.5 14.5M8.5 9.5H15.5" stroke="#ff9640" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+      <span className="logo-word">
+        handshake<span className="logo-dot">.</span>
+      </span>
+    </>
+  );
+
   return (
     <header className="topbar-wrap">
       <nav className="topbar" aria-label="Primary navigation">
         <div className="brand-group">
-          <Link className="logo" href="/" aria-label="handshake home">
-            <span className="logo-flame" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                <rect x="2" y="2" width="20" height="20" rx="6" fill="rgba(255,150,64,0.14)" stroke="rgba(255,150,64,0.65)" strokeWidth="1.4" />
-                <path d="M8.5 14.5L12 11L15.5 14.5M8.5 9.5H15.5" stroke="#ff9640" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span className="logo-word">
-              handshake<span className="logo-dot">.</span>
-            </span>
-          </Link>
+          {onHome ? (
+            <a className="logo" href="#top" aria-label="handshake home">
+              {logoMark}
+            </a>
+          ) : (
+            <Link className="logo" href="/" aria-label="handshake home">
+              {logoMark}
+            </Link>
+          )}
 
           <div className="nav-links">
-            <Link href="/#check" className={`nav-item ${pathname === '/' ? 'is-active' : ''}`}>
-              inspect
-            </Link>
+            {onHome ? (
+              <a href="#check" className="nav-item is-active">
+                inspect
+              </a>
+            ) : (
+              <Link href="/#check" className="nav-item">
+                inspect
+              </Link>
+            )}
             <Link href="/architecture" className={`nav-item ${pathname === '/architecture' ? 'is-active' : ''}`}>
               architecture
             </Link>
-            <Link href="/#pricing" className="nav-item">
-              pricing
-            </Link>
+            {onHome ? (
+              <a href="#pricing" className="nav-item">
+                pricing
+              </a>
+            ) : (
+              <Link href="/#pricing" className="nav-item">
+                pricing
+              </Link>
+            )}
           </div>
         </div>
 
@@ -89,6 +114,10 @@ export function Navbar({ wallet = null, connecting = false, onConnect, onOpenSea
               {connectedAddress && <span className="wallet-dot" aria-hidden="true" />}
               {connecting ? 'Connecting…' : connectedAddress ? shorten(connectedAddress) : 'Connect wallet'}
             </button>
+          ) : onHome ? (
+            <a className="nav-ember-pill" href="#check">
+              inspect mint
+            </a>
           ) : (
             <Link className="nav-ember-pill" href="/#check">
               inspect mint

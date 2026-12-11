@@ -14,7 +14,7 @@ export function EcosystemAndRulesSection() {
         </p>
       </div>
 
-      <div className="arch-grid">
+      <div className="arch-grid" id="surfaces">
         <article className="arch-card">
           <div className="arch-head">
             <span className="arch-step">01 · COINGECKO API</span>
@@ -53,7 +53,7 @@ export function EcosystemAndRulesSection() {
         </article>
       </div>
 
-      <div className="rules-strip" aria-label="Deterministic risk scoring rules">
+      <div className="rules-strip" id="rules" aria-label="Deterministic risk scoring rules">
         <div className="rule-chip rule-chip-safe">
           <span>REVOKED AUTHORITIES</span>
           <strong>Genuine · 100</strong>

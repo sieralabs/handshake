@@ -344,7 +344,23 @@ test.describe('Share link', () => {
     await shared.goto(expected);
     await expect(shared.getByLabel('Solana mint address')).toHaveValue(GENUINE);
     await expect(shared.locator('.result-card').getByText('Genuine signal')).toBeVisible();
-    expect(sharedMints).toEqual([GENUINE]);
+    await shared.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'inspect', exact: true }).click();
+    await expect(shared).toHaveURL(new RegExp(`\\?mint=${GENUINE}#check$`));
+    await shared.reload();
+    await expect(shared.getByLabel('Solana mint address')).toHaveValue(GENUINE);
+    await expect(shared.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+    expect(sharedMints).toEqual([GENUINE, GENUINE]);
+  });
+
+  test('redirects legacy #rules and #surfaces bookmarks to /architecture anchors', async ({ page }) => {
+    await installFixtures(page);
+    await page.goto('/#rules');
+    await expect(page).toHaveURL(/\/architecture#rules$/);
+    await expect(page.locator('#rules')).toBeVisible();
+
+    await page.goto('/#surfaces');
+    await expect(page).toHaveURL(/\/architecture#surfaces$/);
+    await expect(page.locator('#surfaces')).toBeVisible();
   });
 });
 

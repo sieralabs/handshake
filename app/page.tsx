@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Navbar } from '../components/navbar/Navbar';
 import { HeroSection } from '../components/hero/HeroSection';
 import { HowItWorksModal, SearchMintModal } from '../components/hero/HeroModals';
@@ -13,9 +14,21 @@ import { useMintInspection } from '../hooks/useMintInspection';
 import { useSplSend } from '../hooks/useSplSend';
 
 export default function Home() {
+  const router = useRouter();
   const resetSendRef = useRef<() => void>(() => {});
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const redirectLegacyBookmark = () => {
+      if (window.location.hash === '#rules' || window.location.hash === '#surfaces') {
+        router.replace(`/architecture${window.location.hash}`);
+      }
+    };
+    redirectLegacyBookmark();
+    window.addEventListener('hashchange', redirectLegacyBookmark);
+    return () => window.removeEventListener('hashchange', redirectLegacyBookmark);
+  }, [router]);
   const { wallet, connecting, walletError, connect } = useWalletConnection();
 
   const inspection = useMintInspection({

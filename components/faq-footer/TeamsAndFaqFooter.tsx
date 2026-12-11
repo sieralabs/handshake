@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import './faq-footer.css';
 import { FAQS } from '../../lib/handshake-content';
 
@@ -73,7 +74,35 @@ export function FaqAccordion() {
   );
 }
 
+function DockHashLink({
+  onHome,
+  hash,
+  className,
+  children
+}: {
+  onHome: boolean;
+  hash: `#${string}`;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onHome) {
+    return (
+      <a href={hash} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={`/${hash}`} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 export function SiteFooter() {
+  const pathname = usePathname();
+  const onHome = pathname === '/';
+
   return (
     <>
       <footer className="site-footer">
@@ -134,19 +163,19 @@ export function SiteFooter() {
       </footer>
 
       <nav className="mobile-dock" aria-label="Mobile quick navigation">
-        <Link href="/#check" className="dock-tab">
+        <DockHashLink onHome={onHome} hash="#check" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.3-4.3" />
           </svg>
           <span>inspect</span>
-        </Link>
-        <Link href="/#markets" className="dock-tab">
+        </DockHashLink>
+        <DockHashLink onHome={onHome} hash="#markets" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <path d="M4 18h16M6 14l4-5 4 3 4-6" />
           </svg>
           <span>markets</span>
-        </Link>
+        </DockHashLink>
         <Link href="/architecture" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="4" width="7" height="7" rx="1.5" />
@@ -162,13 +191,13 @@ export function SiteFooter() {
           </svg>
           <span>console</span>
         </Link>
-        <Link href="/#pricing" className="dock-tab">
+        <DockHashLink onHome={onHome} hash="#pricing" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="3" y="6" width="18" height="12" rx="2" />
             <path d="M3 10h18" />
           </svg>
           <span>pricing</span>
-        </Link>
+        </DockHashLink>
       </nav>
     </>
   );
