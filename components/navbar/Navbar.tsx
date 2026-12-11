@@ -75,6 +75,9 @@ export function Navbar({ wallet = null, connecting = false, onConnect, onOpenSea
             <Link href="/docs" className={`nav-item ${pathname === '/docs' ? 'is-active' : ''}`}>
               docs
             </Link>
+            <Link href="/pitch" className={`nav-item ${pathname === '/pitch' ? 'is-active' : ''}`}>
+              pitch deck
+            </Link>
             {onHome ? (
               <a href="#pricing" className="nav-item">
                 pricing

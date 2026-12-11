@@ -438,6 +438,41 @@ test.describe('Share link', () => {
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'privacy.' })).toBeVisible();
   });
+
+  test('renders pitch deck in header and footer with interactive 10-slide stage and mobile responsiveness', async ({ page }) => {
+    await installFixtures(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+
+    const headerLink = page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'pitch deck', exact: true });
+    const footerLink = page.locator('footer.site-footer').getByRole('link', { name: 'Pitch Deck', exact: true });
+    await expect(headerLink).toHaveAttribute('href', '/pitch');
+    await expect(footerLink).toHaveAttribute('href', '/pitch');
+
+    await headerLink.click();
+    await expect(page).toHaveURL(/\/pitch$/);
+    await expect(page.getByText('GENUINE SIGNAL BENCHMARK · 100/100')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'verify every solana mint before you sign.' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Next Slide/ }).click();
+    await expect(page.getByRole('heading', { name: /blind signing & lookalike mints/ })).toBeVisible();
+
+    await page.getByRole('navigation', { name: 'Pitch deck slide index' }).getByRole('button', { name: /04\s*100\/100 Score/ }).click();
+    await expect(page.getByRole('heading', { name: /calibrated 0–100 scoring/ })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Speaker Notes' }).click();
+    await expect(page.getByLabel('Speaker notes')).toContainText('BONK/JUP at 100/100');
+
+    await page.getByRole('button', { name: 'All 10 Slides' }).click();
+    await expect(page.locator('.deck-all-slides .slide-frame')).toHaveCount(10);
+
+    const desktopOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(desktopOverflow).toBeLessThanOrEqual(0);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(mobileOverflow).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe('Pricing', () => {

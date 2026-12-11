@@ -136,6 +136,7 @@ export function SiteFooter() {
           <div className="footer-links">
             <Link href="/docs">Docs</Link>
             <Link href="/architecture">Architecture</Link>
+            <Link href="/pitch">Pitch Deck</Link>
             <Link href="/dashboard">Console</Link>
             <Link href="/terms">Terms</Link>
             <Link href="/privacy">Privacy</Link>
