@@ -74,6 +74,7 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
     const revokedFreeze = result?.onChain?.freezeAuthority === null;
     const bothRevoked = revokedMint && revokedFreeze;
     const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
+    const hasNoMarket = Boolean(result?.checks?.some((c) => c.code === 'NO_MARKET'));
     const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
     const hasUnknownPermDelegate = Boolean(
       result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN')
@@ -111,7 +112,9 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
       },
       LookalikeRisk: {
         label: 'Lookalike / caution',
-        text: 'Spoof override — numeric score covers raw RPC/metadata checks only (0/40 market points). KNOWN_LOOKALIKE blocks approval regardless of score.'
+        text: hasNoMarket
+          ? 'Spoof override — no CoinGecko market price was returned (0/40 market points), and KNOWN_LOOKALIKE blocks approval regardless of numeric score.'
+          : 'Spoof override — KNOWN_LOOKALIKE blocks approval fail-closed regardless of numeric evidence score.'
       },
       Unknown: {
         label: 'Unknown',

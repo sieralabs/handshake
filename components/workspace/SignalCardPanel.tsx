@@ -104,13 +104,16 @@ export function SignalCardPanel({
   const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
   const hasUnknownPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN'));
   const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
+  const hasNoMarket = Boolean(result?.checks?.some((c) => c.code === 'NO_MARKET'));
   const verdictScoreNote =
     state === 'genuine'
       ? bothRevoked
         ? `Score ${scoreValue ?? 100} = +40 Market +40 RPC +20 ID (60/60 authority pts · revoked)`
         : null
       : state === 'risk'
-        ? `Override: KNOWN_LOOKALIKE · Raw RPC score (${scoreValue ?? '—'}) cannot clear a copycat block`
+        ? hasNoMarket
+          ? `Override: KNOWN_LOOKALIKE · Score (${scoreValue ?? '—'}) reflects 0/40 market pts and never clears a spoof block`
+          : `Override: KNOWN_LOOKALIKE · Numeric score (${scoreValue ?? '—'}) never clears a copycat block`
         : state === 'caution' && activeMintAuth && activeFreezeAuth
           ? 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
           : state === 'caution' && (activeMintAuth || activeFreezeAuth)
