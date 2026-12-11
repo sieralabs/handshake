@@ -1,5 +1,9 @@
 <div align="center">
 
+<a href="https://handshake.sieralabs.com">
+  <img src="docs/screenshots/handshake-banner.png" alt="Handshake — Pre-Sign Solana Token Verification" width="100%" />
+</a>
+
 <h1>Handshake</h1>
 
 <p><strong>Pre-sign token trust intelligence for Solana — calibrated risk signals, CoinGecko market context, Solana on-chain authority checks, and exact-byte SPL transfer guards before your wallet prompts to sign.</strong></p>
@@ -52,7 +56,8 @@ Built by **SIERA Labs** for the **Superteam × CoinGecko Trading Track**, **Hand
 
 | Surface | URL | Purpose |
 | :--- | :--- | :--- |
-| **Token Inspector & Safe Send** | [handshake.sieralabs.com](https://handshake.sieralabs.com) | Live Signal Card scoring, 7-day CoinGecko trend, authority checks & exact-byte SPL transfer guard |
+| **Token Inspector & Safe Send** | [handshake.sieralabs.com](https://handshake.sieralabs.com) | Live Signal Card scoring, 7-day CoinGecko trend, authority checks, exact-byte SPL transfer guard & API tiers |
+| **Architecture & Rules (`/architecture`)** | [handshake.sieralabs.com/architecture](https://handshake.sieralabs.com/architecture) | Dedicated breakdown of CoinGecko endpoints, Solana on-chain guards, deterministic deductions & FAQ |
 | **Developer Console (`/dashboard`)** | [handshake.sieralabs.com/dashboard](https://handshake.sieralabs.com/dashboard) | Passwordless Ed25519 SIWS login (Solflare / Phantom), self-serve keys, live API tester & Mainnet USDC checkout |
 | **Signal Verification API** | [handshake.sieralabs.com/api/signal/:mint](https://handshake.sieralabs.com/api/signal/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263) | Public (`30 RPM`) and API-key metered (`30–1,500 RPM`) JSON risk payload with rate-limit headers |
 | **Live Service Health** | [handshake.sieralabs.com/api/health](https://handshake.sieralabs.com/api/health) | Provider-independent liveness & version probe |

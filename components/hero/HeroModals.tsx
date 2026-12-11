@@ -84,8 +84,8 @@ export function HowItWorksModal({ open, onClose, onInspectMint }: HowItWorksModa
             <p>
               safe-send mode checks compiled transfer message bytes, permanent delegates, and scaled ui extensions live.
             </p>
-            <a href="#rules" className="ghost-pill-btn" onClick={onClose}>
-              view guard rules →
+            <a href="/architecture" className="ghost-pill-btn" onClick={onClose}>
+              view architecture →
             </a>
           </article>
 

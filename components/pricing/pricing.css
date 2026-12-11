@@ -1,109 +1,15 @@
 .pricing-section {
-  padding: 28px 0 36px;
+  padding: 26px 0 42px;
 }
 
 .pricing-section h2 {
   font-size: clamp(1.55rem, 2.8vw, 2.25rem);
 }
 
-.revenue-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.revenue-card {
-  display: flex;
-  flex-direction: column;
-  padding: 22px;
-  border: 1px solid var(--line-hair);
-  border-radius: var(--r-card);
-  background: var(--char-850);
-  box-shadow: var(--shadow-soft);
-}
-
-.revenue-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.revenue-badge {
-  padding: 3px 9px;
-  border-radius: var(--r-pill);
-  border: 1px solid rgba(255, 150, 64, 0.34);
-  background: var(--ember-soft);
+.pricing-inline-link {
   color: var(--ember-400);
-  font: 600 10px var(--mono);
-  letter-spacing: 0.06em;
-}
-
-.revenue-model {
-  color: var(--cream-700);
-  font: 500 11px var(--mono);
-}
-
-.revenue-card h3 {
-  margin: 0;
-  color: var(--cream-50);
-  font: 700 18px var(--disp);
-}
-
-.revenue-summary {
-  margin: 8px 0 14px;
-  color: var(--cream-500);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.revenue-card ul {
-  flex: 1;
-  margin: 0 0 16px;
-  padding-left: 16px;
-  color: var(--cream-300);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.revenue-card li::marker {
-  color: var(--ember-500);
-}
-
-.revenue-buyer {
-  padding-top: 12px;
-  border-top: 1px solid var(--line-hair);
-  color: var(--ember-300);
-  font: 500 11px var(--mono);
-}
-
-.console-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-  padding: 18px 22px;
-  border: 1px solid var(--control-line);
-  border-radius: 20px;
-  background: linear-gradient(120deg, rgba(255, 150, 64, 0.09) 0%, var(--char-900) 65%);
-}
-
-.console-banner strong {
-  display: block;
-  color: var(--cream-50);
-  font: 700 15px var(--disp);
-}
-
-.console-banner p {
-  max-width: 680px;
-  margin: 4px 0 0;
-  color: var(--cream-500);
-  font-size: 13px;
-  line-height: 1.5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .pricing-grid {
@@ -213,7 +119,6 @@
 }
 
 @media (max-width: 960px) {
-  .revenue-grid,
   .pricing-grid {
     grid-template-columns: 1fr;
   }

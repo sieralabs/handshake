@@ -1,86 +1,110 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import './faq-footer.css';
 import { FAQS } from '../../lib/handshake-content';
 
-interface TeamsAndFaqFooterProps {
-  onOpenHowItWorks: () => void;
+export function TeamCtaBanner() {
+  return (
+    <section className="team-cta">
+      <div>
+        <p className="card-kicker">OPEN-SOURCE VERIFICATION STACK</p>
+        <h2>build pre-sign trust into every wallet transfer.</h2>
+        <p>audit the risk engine, lookalike registry, and spl transfer builder on github, or email our team.</p>
+      </div>
+      <div className="team-actions">
+        <a className="team-btn-primary" href="mailto:hello@sieralabs.com">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <path d="M3 7l9 6 9-6" />
+          </svg>
+          Contact Team
+        </a>
+        <a
+          className="team-btn-secondary"
+          href="https://github.com/sieralabs/handshake"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+          </svg>
+          GitHub Repo
+        </a>
+      </div>
+    </section>
+  );
 }
 
-export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) {
+export function FaqAccordion() {
   const [openFaq, setOpenFaq] = useState<string | null>(FAQS[0].q);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const sheetDialogRef = useRef<HTMLDialogElement | null>(null);
-  const sheetCloseRef = useRef<HTMLButtonElement | null>(null);
-  const moreBtnRef = useRef<HTMLButtonElement | null>(null);
 
-  useEffect(() => {
-    const dialog = sheetDialogRef.current;
-    if (!dialog) return;
-    if (moreOpen) {
-      if (!dialog.open) dialog.showModal();
-      sheetCloseRef.current?.focus();
-    } else if (dialog.open) {
-      dialog.close();
-      moreBtnRef.current?.focus();
-    }
-  }, [moreOpen]);
+  return (
+    <section className="faq-section" id="faq" aria-labelledby="faq-title">
+      <div className="faq-heading">
+        <p className="section-label">COMMON QUESTIONS</p>
+        <h2 id="faq-title">questions before you inspect</h2>
+        <p className="faq-sub">custody boundaries, authority deductions, coingecko data, and mainnet usdc billing.</p>
+      </div>
+      <div className="faq-list">
+        {FAQS.map((item) => {
+          const isOpen = openFaq === item.q;
+          return (
+            <details
+              key={item.q}
+              open={isOpen}
+              onToggle={(e) => {
+                const target = e.currentTarget;
+                if (target.open) setOpenFaq(item.q);
+                else if (openFaq === item.q) setOpenFaq(null);
+              }}
+            >
+              <summary aria-expanded={isOpen}>
+                {item.q}
+                <span aria-hidden="true">+</span>
+              </summary>
+              <p>{item.a}</p>
+            </details>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function DockHashLink({
+  onHome,
+  hash,
+  className,
+  children
+}: {
+  onHome: boolean;
+  hash: `#${string}`;
+  className: string;
+  children: ReactNode;
+}) {
+  if (onHome) {
+    return (
+      <a href={hash} className={className}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={`/${hash}`} className={className}>
+      {children}
+    </Link>
+  );
+}
+
+export function SiteFooter() {
+  const pathname = usePathname();
+  const onHome = pathname === '/';
 
   return (
     <>
-      <section className="team-cta">
-        <div>
-          <p className="card-kicker">OPEN-SOURCE VERIFICATION STACK</p>
-          <h2>build pre-sign trust into every wallet transfer.</h2>
-          <p>audit the risk engine, lookalike registry, and spl transfer builder on github, or email our team.</p>
-        </div>
-        <div className="team-actions">
-          <a className="team-btn-primary" href="mailto:hello@sieralabs.com">
-            hello@sieralabs.com ↗
-          </a>
-          <a
-            className="team-btn-secondary"
-            href="https://github.com/sieralabs/handshake"
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            GitHub Repo ↗
-          </a>
-        </div>
-      </section>
-
-      <section className="faq-section" id="faq" aria-labelledby="faq-title">
-        <div className="faq-heading">
-          <p className="section-label">05 · COMMON QUESTIONS</p>
-          <h2 id="faq-title">questions before you inspect</h2>
-          <p className="faq-sub">transparent documentation of custody boundaries, authority scoring, and live feeds.</p>
-        </div>
-        <div className="faq-list">
-          {FAQS.map((item) => {
-            const isOpen = openFaq === item.q;
-            return (
-              <details
-                key={item.q}
-                open={isOpen}
-                onToggle={(e) => {
-                  const target = e.currentTarget;
-                  if (target.open) setOpenFaq(item.q);
-                  else if (openFaq === item.q) setOpenFaq(null);
-                }}
-              >
-                <summary aria-expanded={isOpen}>
-                  {item.q}
-                  <span aria-hidden="true">+</span>
-                </summary>
-                <p>{item.a}</p>
-              </details>
-            );
-          })}
-        </div>
-      </section>
-
       <footer className="site-footer">
         <div className="footer-watermark" aria-hidden="true">
           handshake<span>.</span>
@@ -101,98 +125,65 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
             <img src="/brand/solana-mark.png" alt="Solana" width={16} height={16} />
             <span>Built on Solana</span>
           </a>
-          <a href="https://superteam.fun" target="_blank" rel="noreferrer noopener" className="footer-badge-pill">
-            <span className="superteam-badge-dot" aria-hidden="true" />
-            <span>Superteam × CoinGecko Track</span>
-          </a>
         </div>
 
         <div className="footer-bar">
           <div className="footer-left">
             <span>handshake © 2026 · siera labs.</span>
-            <span className="footer-built-accent">built on solana × coingecko × superteam</span>
+            <span className="footer-built-accent">built on solana · powered by coingecko api</span>
           </div>
 
           <div className="footer-links">
-            <Link href="/dashboard">console</Link>
-            <a href="#rules">rules</a>
+            <Link href="/architecture">Architecture</Link>
+            <Link href="/dashboard">Console</Link>
             <a href="/api/health" target="_blank" rel="noreferrer noopener">
-              api health
+              API Health
             </a>
-            <a href="mailto:hello@sieralabs.com">hello@sieralabs.com</a>
-            <a href="https://github.com/sieralabs/handshake" target="_blank" rel="noreferrer noopener">
-              github.com/sieralabs/handshake
+            <a className="footer-icon-link" href="mailto:hello@sieralabs.com" aria-label="Contact Siera Labs via email">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="M3 7l9 6 9-6" />
+              </svg>
+              <span>Contact</span>
+            </a>
+            <a
+              className="footer-icon-link"
+              href="https://github.com/sieralabs/handshake"
+              target="_blank"
+              rel="noreferrer noopener"
+              aria-label="Handshake source code on GitHub"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+              </svg>
+              <span>GitHub</span>
             </a>
           </div>
         </div>
       </footer>
 
-      <dialog
-        ref={sheetDialogRef}
-        className="dock-sheet"
-        aria-label="More navigation links"
-        onCancel={(e) => {
-          e.preventDefault();
-          setMoreOpen(false);
-        }}
-        onClick={(e) => {
-          if (e.target === sheetDialogRef.current) setMoreOpen(false);
-        }}
-      >
-        {moreOpen && (
-          <div className="dock-sheet-inner">
-            <div className="dock-sheet-head">
-              <strong>more on handshake</strong>
-              <button ref={sheetCloseRef} type="button" className="mini-btn" onClick={() => setMoreOpen(false)}>
-                close
-              </button>
-            </div>
-            <div className="dock-sheet-links">
-              <a href="#rules" onClick={() => setMoreOpen(false)}>
-                verification rules matrix
-              </a>
-              <a href="#surfaces" onClick={() => setMoreOpen(false)}>
-                coingecko × solana × superteam
-              </a>
-              <a href="#faq" onClick={() => setMoreOpen(false)}>
-                common questions
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  onOpenHowItWorks();
-                }}
-              >
-                how handshake works
-              </button>
-              <a
-                href="https://github.com/sieralabs/handshake"
-                target="_blank"
-                rel="noreferrer noopener"
-                onClick={() => setMoreOpen(false)}
-              >
-                github repo ↗
-              </a>
-            </div>
-          </div>
-        )}
-      </dialog>
-
       <nav className="mobile-dock" aria-label="Mobile quick navigation">
-        <a href="#check" className="dock-tab">
+        <DockHashLink onHome={onHome} hash="#check" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <circle cx="11" cy="11" r="7" />
             <path d="M21 21l-4.3-4.3" />
           </svg>
           <span>inspect</span>
-        </a>
-        <a href="#markets" className="dock-tab">
+        </DockHashLink>
+        <DockHashLink onHome={onHome} hash="#markets" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <path d="M4 18h16M6 14l4-5 4 3 4-6" />
           </svg>
           <span>markets</span>
-        </a>
+        </DockHashLink>
+        <Link href="/architecture" className="dock-tab">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+            <rect x="4" y="4" width="7" height="7" rx="1.5" />
+            <rect x="13" y="13" width="7" height="7" rx="1.5" />
+            <path d="M11 7.5h5.5v5.5M7.5 11v5.5H13" />
+          </svg>
+          <span>arch</span>
+        </Link>
         <Link href="/dashboard" className="dock-tab dock-tab-accent">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="5" width="16" height="14" rx="3" />
@@ -200,28 +191,13 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
           </svg>
           <span>console</span>
         </Link>
-        <a href="#pricing" className="dock-tab">
+        <DockHashLink onHome={onHome} hash="#pricing" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="3" y="6" width="18" height="12" rx="2" />
             <path d="M3 10h18" />
           </svg>
           <span>pricing</span>
-        </a>
-        <button
-          ref={moreBtnRef}
-          type="button"
-          className="dock-tab"
-          onClick={() => setMoreOpen((v) => !v)}
-          aria-expanded={moreOpen}
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-            <rect x="4" y="4" width="6" height="6" rx="1.5" />
-            <rect x="14" y="4" width="6" height="6" rx="1.5" />
-            <rect x="4" y="14" width="6" height="6" rx="1.5" />
-            <rect x="14" y="14" width="6" height="6" rx="1.5" />
-          </svg>
-          <span>more</span>
-        </button>
+        </DockHashLink>
       </nav>
     </>
   );
