@@ -101,6 +101,7 @@ export function DashboardClient() {
   const [overviewError, setOverviewError] = useState<string | null>(null);
   const [keyLabel, setKeyLabel] = useState('');
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
+  const [revealedKeyId, setRevealedKeyId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
@@ -120,6 +121,7 @@ export function DashboardClient() {
 
   const resetSensitiveState = useCallback(() => {
     setRevealedKey(null);
+    setRevealedKeyId(null);
     setCopiedKey(false);
     setTestKey('');
     setTestResult(null);
@@ -270,12 +272,13 @@ export function DashboardClient() {
           tier
         })
       });
-      const data = (await res.json()) as { rawKey?: string; error?: { message?: string } };
+      const data = (await res.json()) as { rawKey?: string; key?: { id?: string }; error?: { message?: string } };
       if (gen !== accountGenRef.current) return;
       if (!res.ok || !data.rawKey) {
         throw new Error(data.error?.message ?? 'Unable to create API key.');
       }
       setRevealedKey(data.rawKey);
+      setRevealedKeyId(data.key?.id ?? null);
       setTestKey(data.rawKey);
       setCopiedKey(false);
       setKeyLabel('');
@@ -301,10 +304,11 @@ export function DashboardClient() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ id })
       });
-      const data = (await res.json()) as { rawKey?: string; error?: { message?: string } };
+      const data = (await res.json()) as { rawKey?: string; key?: { id?: string }; error?: { message?: string } };
       if (gen !== accountGenRef.current) return;
       if (!res.ok || !data.rawKey) throw new Error(data.error?.message ?? 'Rotate failed.');
       setRevealedKey(data.rawKey);
+      setRevealedKeyId(data.key?.id ?? null);
       setTestKey(data.rawKey);
       setCopiedKey(false);
       setActionNotice('Key rotated. Copy the new secret immediately.');
@@ -328,6 +332,12 @@ export function DashboardClient() {
       const data = (await res.json()) as { error?: { message?: string } };
       if (gen !== accountGenRef.current) return;
       if (!res.ok) throw new Error(data.error?.message ?? 'Revoke failed.');
+      if (revealedKeyId === id) {
+        if (revealedKey && testKey === revealedKey) setTestKey('');
+        setRevealedKey(null);
+        setRevealedKeyId(null);
+        setCopiedKey(false);
+      }
       setActionNotice('Key revoked.');
       await loadKeys();
     } catch (err) {
@@ -681,7 +691,9 @@ export function DashboardClient() {
             </div>
             <div className="dash-stat">
               <span>Monthly Usage ({overview.monthKey})</span>
-              <strong>{totalMonthUsage.toLocaleString('en-US')} requests</strong>
+              <strong>
+                {totalMonthUsage.toLocaleString('en-US')} {totalMonthUsage === 1 ? 'request' : 'requests'}
+              </strong>
             </div>
             <div className="dash-stat">
               <span>Plan Renewal / Expiry</span>
@@ -848,7 +860,7 @@ export function DashboardClient() {
             {overview.keys.length === 0 ? (
               <p className="dash-empty">No API keys yet. Issue an Explorer key or start your 14-day Pro trial above.</p>
             ) : (
-              <div className="dash-table-wrap">
+              <div className="dash-table-wrap" tabIndex={0} role="region" aria-label="Your API Keys">
                 <table className="dash-table">
                   <thead>
                     <tr>
@@ -875,15 +887,15 @@ export function DashboardClient() {
                             <strong>{item.label}</strong>
                             <small>{item.keyPrefix}…</small>
                           </td>
-                          <td>{TIER_LABELS[item.tier]}</td>
-                          <td>{item.rpmLimit} RPM</td>
-                          <td>
+                          <td data-label="Tier">{TIER_LABELS[item.tier]}</td>
+                          <td data-label="RPM">{item.rpmLimit} RPM</td>
+                          <td data-label="Usage">
                             {item.monthUsage.toLocaleString('en-US')} / {item.monthlyQuota.toLocaleString('en-US')}
                           </td>
-                          <td>
+                          <td data-label="Status">
                             <span className={`dash-status ${statusClass}`}>{statusLabel}</span>
                           </td>
-                          <td className="dash-key-actions">
+                          <td className="dash-key-actions" data-label={!item.revokedAt ? 'Actions' : undefined}>
                             {!item.revokedAt && (
                               <>
                                 {!isExpired && (
