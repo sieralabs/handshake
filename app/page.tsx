@@ -6,9 +6,8 @@ import { HeroSection } from '../components/hero/HeroSection';
 import { HowItWorksModal, SearchMintModal } from '../components/hero/HeroModals';
 import { WorkspaceSection } from '../components/workspace/WorkspaceSection';
 import { MarketExplorerSection } from '../components/explorer/MarketExplorerSection';
-import { EcosystemAndRulesSection } from '../components/ecosystem/EcosystemAndRulesSection';
 import { PricingSection } from '../components/pricing/PricingSection';
-import { TeamsAndFaqFooter } from '../components/faq-footer/TeamsAndFaqFooter';
+import { FaqAccordion, SiteFooter, TeamCtaBanner } from '../components/faq-footer/TeamsAndFaqFooter';
 import { useWalletConnection } from '../hooks/useWalletConnection';
 import { useMintInspection } from '../hooks/useMintInspection';
 import { useSplSend } from '../hooks/useSplSend';
@@ -48,13 +47,7 @@ export default function Home() {
 
   return (
     <main className="shell" id="top" data-legacy-empty="No blockchain lookup has run">
-      <Navbar
-        wallet={wallet}
-        connecting={connecting}
-        onConnect={connect}
-        onOpenSearch={() => setSearchOpen(true)}
-        onOpenHowItWorks={() => setHowItWorksOpen(true)}
-      />
+      <Navbar wallet={wallet} connecting={connecting} onConnect={connect} onOpenSearch={() => setSearchOpen(true)} />
       <HeroSection onInspectMint={inspectMint} onOpenHowItWorks={() => setHowItWorksOpen(true)} />
       <WorkspaceSection
         mode={inspection.mode}
@@ -139,9 +132,10 @@ export default function Home() {
         onShare={() => void inspection.share()}
       />
       <MarketExplorerSection onInspectMint={inspectMint} />
-      <EcosystemAndRulesSection />
       <PricingSection />
-      <TeamsAndFaqFooter onOpenHowItWorks={() => setHowItWorksOpen(true)} />
+      <TeamCtaBanner />
+      <FaqAccordion />
+      <SiteFooter />
       <HowItWorksModal
         open={howItWorksOpen}
         onClose={() => setHowItWorksOpen(false)}

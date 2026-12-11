@@ -1,116 +1,80 @@
 import './ecosystem.css';
-import { ECOSYSTEM_SURFACES, VERIFICATION_RULES } from '../../lib/handshake-content';
 
 export function EcosystemAndRulesSection() {
   return (
-    <>
-      <section className="rules-section" id="rules" aria-labelledby="rules-heading">
-        <div className="section-intro">
-          <div>
-            <p className="section-label">02 · VERIFICATION ENGINE &amp; GUARDRAILS</p>
-            <h2 id="rules-heading">deterministic rules. zero heuristics.</h2>
+    <section className="arch-section" id="architecture" aria-labelledby="arch-heading">
+      <div className="section-intro">
+        <div>
+          <p className="section-label">02 · COINGECKO × SOLANA ARCHITECTURE</p>
+          <h2 id="arch-heading">how coingecko &amp; solana verify every transfer.</h2>
+        </div>
+        <p className="section-helper">
+          fail-closed risk scoring combines live coingecko market telemetry with on-chain solana authority and byte
+          checks.
+        </p>
+      </div>
+
+      <div className="arch-grid">
+        <article className="arch-card">
+          <div className="arch-head">
+            <span className="arch-step">01 · COINGECKO API</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/coingecko-dark.png" alt="CoinGecko API" height={20} />
           </div>
-          <p className="section-helper">
-            every score, authority deduction, lookalike block, and token-2022 extension gate comes directly from
-            explicit on-chain checks.
+          <h3>Market Depth, 7d Geometry &amp; Holder Fallback</h3>
+          <p>
+            Server-side adapters verify token identity, live USD pricing, 24h change, market cap, volume, 7-day trend,
+            and on-chain holder concentration fallback without exposing keys.
           </p>
-        </div>
+          <div className="arch-endpoints">
+            <code>GET /coins/solana/contract/&#123;mint&#125;</code>
+            <code>GET /coins/solana/contract/&#123;mint&#125;/market_chart?days=7</code>
+            <code>GET /onchain/networks/solana/tokens/&#123;mint&#125;/info</code>
+          </div>
+        </article>
 
-        <div className="kpis-strip">
-          <div className="kpi-card">
-            <span>SIGNAL STATES</span>
-            <strong>5 fail-closed</strong>
-            <small>Genuine, Caution, Unknown, LookalikeRisk, NotConfigured</small>
+        <article className="arch-card">
+          <div className="arch-head">
+            <span className="arch-step">02 · SOLANA ON-CHAIN &amp; SETTLEMENT</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/solana-mark.png" alt="Solana" width={20} height={20} />
           </div>
-          <div className="kpi-card">
-            <span>AUTHORITY PENALTY</span>
-            <strong>-30 pts each</strong>
-            <small>Active Mint and active Freeze authorities deduct cleanly</small>
-          </div>
-          <div className="kpi-card">
-            <span>TRANSFER INTEGRITY</span>
-            <strong>Exact-byte</strong>
-            <small>Compiled message byte verification + Token-2022 guards</small>
-          </div>
-          <div className="kpi-card">
-            <span>AUTOMATED SUITE</span>
-            <strong>81 + 8 tests</strong>
-            <small>81 Vitest engine checks &amp; 8 smoke/E2E browser assertions</small>
-          </div>
-        </div>
-
-        <div className="rules-table-wrap">
-          <table className="rules-table" aria-label="Verification score and transfer rules">
-            <thead>
-              <tr>
-                <th>SIGNAL RULE</th>
-                <th className="hide-sm">EXACT CONDITION</th>
-                <th>SCORE / STATE</th>
-                <th className="hide-sm">EXECUTION GUARD ACTION</th>
-              </tr>
-            </thead>
-            <tbody>
-              {VERIFICATION_RULES.map((row) => (
-                <tr key={row.signal}>
-                  <td>
-                    <div className="rule-title-cell">
-                      <strong>{row.signal}</strong>
-                      <span className={`rule-badge rule-${row.statusTag}`}>{row.statusTag}</span>
-                    </div>
-                  </td>
-                  <td className="hide-sm">
-                    <code>{row.condition}</code>
-                  </td>
-                  <td>
-                    <strong>{row.impact}</strong>
-                  </td>
-                  <td className="hide-sm">{row.guardAction}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="surfaces-section" id="surfaces" aria-labelledby="surfaces-heading">
-        <div className="section-intro">
-          <div>
-            <p className="section-label">03 · COINGECKO × SOLANA × SUPERTEAM</p>
-            <h2 id="surfaces-heading">built for the superteam × coingecko track.</h2>
-          </div>
-          <p className="section-helper">
-            powered directly by coingecko market endpoints, solana on-chain authority verification, and non-custodial
-            wallet execution.
+          <h3>Authority Checks, Byte Guard, SIWS &amp; USDC</h3>
+          <p>
+            Reads real Mint &amp; Freeze authorities, enforces Token-2022 permanent-delegate &amp; scaled-UI protections,
+            verifies compiled message bytes before wallet signing, and settles Pro / Institutional API tiers in Mainnet
+            USDC via Ed25519 SIWS.
           </p>
-        </div>
+          <div className="arch-endpoints">
+            <code>verifyPreparedTransactionMessage() · Token-2022 &amp; SPL</code>
+            <code>POST /api/auth/verify · Ed25519 SIWS wallet sessions</code>
+            <code>POST /api/billing/confirm · SPL Mainnet USDC + Memo</code>
+          </div>
+        </article>
+      </div>
 
-        <div className="surfaces-grid">
-          {ECOSYSTEM_SURFACES.map((surface) => (
-            <article key={surface.step} className="surface-card">
-              <div className="surface-head">
-                <span className="surface-step">{surface.step}</span>
-                {surface.badge === 'coingecko-api' ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src="/brand/coingecko-dark.png" alt="CoinGecko" height={18} />
-                ) : surface.badge === 'solana-rpc' ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src="/brand/solana-mark.png" alt="Solana" width={18} height={18} />
-                ) : (
-                  <span className="superteam-pill">Superteam Track</span>
-                )}
-              </div>
-              <h3>{surface.title}</h3>
-              <p className="surface-sub">{surface.subtitle}</p>
-              <div className="surface-endpoints">
-                {surface.endpoints.map((ep) => (
-                  <code key={ep}>{ep}</code>
-                ))}
-              </div>
-              <p className="surface-detail">{surface.detail}</p>
-            </article>
-          ))}
+      <div className="rules-strip" aria-label="Deterministic risk scoring rules">
+        <div className="rule-chip rule-chip-safe">
+          <span>REVOKED AUTHORITIES</span>
+          <strong>Genuine · 100</strong>
+          <small>Mint &amp; Freeze revoked + market parity</small>
         </div>
-      </section>
-    </>
+        <div className="rule-chip rule-chip-warn">
+          <span>ACTIVE MINT / FREEZE</span>
+          <strong>-30 pts each · Caution</strong>
+          <small>Requires explicit sender confirmation</small>
+        </div>
+        <div className="rule-chip rule-chip-danger">
+          <span>LOOKALIKE REGISTRY</span>
+          <strong>LookalikeRisk</strong>
+          <small>Impersonation spoof flagged fail-closed</small>
+        </div>
+        <div className="rule-chip rule-chip-danger">
+          <span>TOKEN-2022 GUARDS</span>
+          <strong>Delegate / Scaled Refusal</strong>
+          <small>Exact-byte tx verification before RPC</small>
+        </div>
+      </div>
+    </section>
   );
 }

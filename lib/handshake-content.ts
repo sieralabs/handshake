@@ -197,7 +197,7 @@ export const ECOSYSTEM_SURFACES: readonly EcosystemSurface[] = [
     badge: 'solana-rpc'
   },
   {
-    step: '03 · SUPERTEAM GUARDRAIL',
+    step: '03 · EXECUTION GUARDRAIL',
     title: 'Wallet Standard & Token-2022 Safety',
     subtitle: 'Zero-custody transfer builder & Ed25519 SIWS API auth',
     endpoints: [
@@ -207,7 +207,7 @@ export const ECOSYSTEM_SURFACES: readonly EcosystemSurface[] = [
     ],
     detail:
       'Validates Token-2022 permanentDelegate and scaled UI extensions live before wallet signing, plus cryptographic wallet sessions on /dashboard.',
-    badge: 'superteam-track'
+    badge: 'token-2022-guard'
   }
 ];
 
