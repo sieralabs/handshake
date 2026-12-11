@@ -71,7 +71,7 @@ export function EcosystemAndRulesSection() {
         </div>
         <div className="rule-chip rule-chip-danger">
           <span>TOKEN-2022 GUARDS</span>
-          <strong>Delegate / Scaled Refusal</strong>
+          <strong>Delegate acknowledgment / Scaled refusal</strong>
           <small>Exact-byte tx verification before RPC</small>
         </div>
       </div>
