@@ -244,7 +244,12 @@ export function WorkspaceSection(props: WorkspaceSectionProps) {
             onMarkCopied={props.onMarkCopied}
             onShare={props.onShare}
             onClear={props.onClear}
-            onProceedToSend={() => props.onModeChange('send')}
+            onProceedToSend={() => {
+              props.onModeChange('send');
+              window.requestAnimationFrame(() => {
+                document.getElementById('amount')?.focus();
+              });
+            }}
           />
         ) : (
           <p className="idle-standby-note" role="status">

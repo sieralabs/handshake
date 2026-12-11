@@ -536,6 +536,7 @@ test.describe('Safe SPL send', () => {
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
     await expect(page.locator('.result-card').getByText('Genuine signal')).toBeVisible();
     await page.getByRole('button', { name: /Proceed to Safe Send/ }).click();
+    await expect(page.getByLabel('Transfer amount')).toBeFocused();
     await page.getByLabel('Transfer amount').fill('1');
 
     await page.getByLabel('Recipient wallet address').fill('not-a-wallet');
