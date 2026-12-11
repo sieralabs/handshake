@@ -79,7 +79,7 @@ export function SignalCardPanel({
   onClear
 }: SignalCardPanelProps) {
   return (
-    <div className={`result-card result-${state}`} aria-live="polite">
+    <div id="lanes" className={`result-card result-${state}`} aria-live="polite">
       <div className="result-top">
         <span className="result-step">SIGNAL REPORT</span>
         <span className={`result-state ${freshnessStateClass}`}>
@@ -101,7 +101,7 @@ export function SignalCardPanel({
             </div>
           </div>
 
-          <div className="empty-lanes" id="lanes">
+          <div className="empty-lanes">
             <p className="empty-lanes-title">Three verification lanes</p>
             <div className="lane-grid">
               <div className="lane-item">
