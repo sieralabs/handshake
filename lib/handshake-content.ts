@@ -49,13 +49,13 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     symbol: 'wSOL',
     name: 'Wrapped SOL',
     logoUrl: '/tokens/sol.png',
-    badge: 'native wrap',
-    category: 'genuine',
-    authorities: 'System native mint',
-    verdictLabel: 'Genuine',
-    expectedScore: 100,
-    scoreNote: 'Canonical wrapped mint',
-    ruleSummary: 'Canonical So111…112 wrapped SOL mint used across SPL routers.'
+    badge: 'symbol mismatch',
+    category: 'caution',
+    authorities: 'SOL vs WSOL (-25)',
+    verdictLabel: 'Caution',
+    expectedScore: 75,
+    scoreNote: 'On-chain SOL vs CoinGecko WSOL',
+    ruleSummary: 'Canonical So111…112 wrapped SOL mint; scores 75 Caution due to on-chain SOL vs CoinGecko WSOL symbol mismatch.'
   },
   {
     mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
@@ -89,10 +89,10 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     name: 'N0AF Lookalike',
     badge: 'registry block',
     category: 'lookalike',
-    authorities: 'Registry impersonation',
+    authorities: 'Registry impersonation (-40)',
     verdictLabel: 'Lookalike Risk',
-    expectedScore: 0,
-    scoreNote: 'Flagged lookalike spoof',
+    expectedScore: 60,
+    scoreNote: '-40 Known lookalike flag',
     ruleSummary: 'Clones name/ticker to trick buyers or slip into transfer history; flagged fail-closed.'
   },
   {
