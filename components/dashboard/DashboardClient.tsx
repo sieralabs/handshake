@@ -861,18 +861,18 @@ export function DashboardClient() {
               <p className="dash-empty">No API keys yet. Issue an Explorer key or start your 14-day Pro trial above.</p>
             ) : (
               <div className="dash-table-wrap" tabIndex={0} role="region" aria-label="Your API Keys">
-                <table className="dash-table">
-                  <thead>
-                    <tr>
-                      <th>Label &amp; Prefix</th>
-                      <th>Tier</th>
-                      <th>RPM</th>
-                      <th>Monthly Usage</th>
-                      <th>Status</th>
-                      <th>Actions</th>
+                <table className="dash-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">Label &amp; Prefix</th>
+                      <th role="columnheader" scope="col">Tier</th>
+                      <th role="columnheader" scope="col">RPM</th>
+                      <th role="columnheader" scope="col">Monthly Usage</th>
+                      <th role="columnheader" scope="col">Status</th>
+                      <th role="columnheader" scope="col">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {overview.keys.map((item) => {
                       const isExpired = item.revokedAt === null && item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs;
                       const statusLabel = item.revokedAt
@@ -882,20 +882,20 @@ export function DashboardClient() {
                           : 'Active';
                       const statusClass = item.revokedAt || isExpired ? 'revoked' : 'active';
                       return (
-                        <tr key={item.id}>
-                          <td>
+                        <tr key={item.id} role="row">
+                          <td role="cell">
                             <strong>{item.label}</strong>
                             <small>{item.keyPrefix}…</small>
                           </td>
-                          <td data-label="Tier">{TIER_LABELS[item.tier]}</td>
-                          <td data-label="RPM">{item.rpmLimit} RPM</td>
-                          <td data-label="Usage">
+                          <td role="cell" data-label="Tier">{TIER_LABELS[item.tier]}</td>
+                          <td role="cell" data-label="RPM">{item.rpmLimit} RPM</td>
+                          <td role="cell" data-label="Usage">
                             {item.monthUsage.toLocaleString('en-US')} / {item.monthlyQuota.toLocaleString('en-US')}
                           </td>
-                          <td data-label="Status">
+                          <td role="cell" data-label="Status">
                             <span className={`dash-status ${statusClass}`}>{statusLabel}</span>
                           </td>
-                          <td className="dash-key-actions" data-label={!item.revokedAt ? 'Actions' : undefined}>
+                          <td role="cell" className="dash-key-actions" data-label={!item.revokedAt ? 'Actions' : undefined}>
                             {!item.revokedAt && (
                               <>
                                 {!isExpired && (
