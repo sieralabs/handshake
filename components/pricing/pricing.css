@@ -27,23 +27,24 @@
 .pricing-section {
   margin-top: 34px;
   padding: 34px 0 0;
-  border-top: 1px solid var(--line);
 }
 
-.pricing-section .faq-heading h2 {
-  max-width: none;
+.pricing-heading h2 {
+  font-size: 28px;
 }
 
-.pricing-section .section-helper {
-  margin: 8px 0 0;
+.pricing-heading .section-helper {
+  max-width: 640px;
+  margin: 10px 0 0;
   text-align: left;
+  font-size: 13px;
 }
 
 .pricing-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .pricing-card {
@@ -57,12 +58,39 @@
 
 .pricing-card.featured {
   border-color: var(--green);
-  box-shadow: 0 0 0 3px rgba(20, 105, 71, 0.1);
+  box-shadow: 0 0 0 3px rgba(20, 105, 71, 0.08);
+}
+
+.pricing-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .pricing-card h3 {
   margin: 0;
   font-size: 16px;
+}
+
+.tier-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font: 500 9px var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tier-live {
+  background: var(--green-soft);
+  color: var(--green);
+  border: 1px solid #b9dfc8;
+}
+
+.tier-soon {
+  background: #f2f4f3;
+  color: var(--muted);
+  border: 1px solid var(--line);
 }
 
 .pricing-price {
@@ -86,18 +114,21 @@
   margin: 0 0 12px;
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.5;
 }
 
 .pricing-card ul {
   flex: 1;
-  margin: 0 0 18px;
+  margin: 0 0 20px;
   padding-left: 16px;
   font-size: 12px;
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
 .pricing-card a {
-  align-self: flex-start;
+  display: block;
+  width: 100%;
+  text-align: center;
 }
 
 @media (max-width: 960px) {

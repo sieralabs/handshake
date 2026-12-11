@@ -1,20 +1,31 @@
+.topbar-wrap {
+  border-bottom: 1px solid var(--line);
+}
+
 .topbar {
-  height: 84px;
+  height: 76px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 20px;
-  border-bottom: 1px solid var(--line);
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   color: var(--ink);
   text-decoration: none;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.05em;
 }
 
 .logo-mark {
@@ -22,31 +33,54 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px 8px 8px 2px;
+  border-radius: 7px 7px 7px 2px;
   color: #fff;
   background: var(--dark);
   font: 700 15px Georgia, serif;
 }
 
-.product-name {
-  color: #829089;
+.product-badge {
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--muted);
   font: 500 10px var(--mono);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+  transition: color 0.15s ease;
+}
+
+.nav-links a:hover {
+  color: var(--ink);
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-left: auto;
+  gap: 8px;
+  flex: none;
 }
 
 .nav-pill {
-  padding: 9px 13px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.75);
   color: var(--ink);
   text-decoration: none;
   font-size: 11px;
@@ -55,32 +89,53 @@
 
 .nav-pill:hover {
   border-color: #aebfb5;
+  background: #fff;
 }
 
 .connect-button {
-  padding: 10px 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
   border: 1px solid #b5c4ba;
   border-radius: 7px;
   background: #fff;
   color: var(--ink);
   font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .connect-button:hover:not(:disabled) {
   border-color: var(--green);
 }
 
+.connect-button.is-connected {
+  border-color: #9fd3b3;
+  background: var(--green-soft);
+  color: var(--dark);
+}
+
+.wallet-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+@media (max-width: 960px) {
+  .nav-links {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .topbar {
-    height: 74px;
+    height: 66px;
     gap: 10px;
   }
 
-  .product-name {
-    display: none;
-  }
-
+  .product-badge,
   .nav-pill {
     display: none;
   }
@@ -88,7 +143,7 @@
 
 @media (max-width: 420px) {
   .connect-button {
-    padding: 9px 11px;
+    padding: 8px 11px;
     font-size: 10px;
   }
 }

@@ -11,9 +11,9 @@ export function TeamsAndFaqFooter() {
     <>
       <section className="team-cta">
         <div>
-          <p className="card-kicker">04 / FOR TEAMS</p>
-          <h2>Build trust into every transfer.</h2>
-          <p>Explore the open-source verification engine or contact us about wallet &amp; API integrations.</p>
+          <p className="card-kicker">OPEN-SOURCE VERIFICATION STACK</p>
+          <h2>Build pre-sign trust into every wallet transfer.</h2>
+          <p>Audit the risk engine, lookalike registry, and SPL transfer builder on GitHub, or email our team.</p>
         </div>
         <div className="team-actions">
           <a className="team-btn-primary" href="mailto:hello@sieralabs.com">
@@ -30,9 +30,9 @@ export function TeamsAndFaqFooter() {
         </div>
       </section>
 
-      <section className="faq-section" aria-labelledby="faq-title">
+      <section className="faq-section" id="faq" aria-labelledby="faq-title">
         <div className="faq-heading">
-          <p className="section-label">05 / FAQ</p>
+          <p className="section-label">FAQ</p>
           <h2 id="faq-title">Questions before you inspect</h2>
         </div>
         <div className="faq-list">
@@ -60,8 +60,11 @@ export function TeamsAndFaqFooter() {
       </section>
 
       <footer>
-        <span>A clearer signal for careful transfers</span>
+        <span>Siera Labs · Clearer signal for careful transfers</span>
         <span className="footer-rule" />
+        <a href="/api/health" target="_blank" rel="noreferrer noopener">
+          API Health
+        </a>
         <a href="mailto:hello@sieralabs.com">hello@sieralabs.com</a>
         <a href="https://github.com/sieralabs/handshake" target="_blank" rel="noreferrer noopener">
           github.com/sieralabs/handshake

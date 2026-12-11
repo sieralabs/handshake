@@ -106,7 +106,7 @@ export function TransferFormCard({
     <div className="form-card">
       <div className="card-heading">
         <div>
-          <p className="card-kicker">INPUT / {mode.toUpperCase()}</p>
+          <p className="card-kicker">TRANSFER INPUT · {mode.toUpperCase()}</p>
           <h2>{mode === 'send' ? 'Send assets' : 'Receive assets'}</h2>
         </div>
         <span className={`connection-state ${wallet ? 'is-connected' : ''}`}>
@@ -124,7 +124,7 @@ export function TransferFormCard({
       <label htmlFor="mint">
         Solana mint address<span className="required">*</span>
       </label>
-      <div className="address-field">
+      <div className={`address-field ${mint ? 'has-clear' : ''}`}>
         <input
           id="mint"
           value={mint}
@@ -133,7 +133,7 @@ export function TransferFormCard({
             mintRef.current = value;
             onMintChange(value);
           }}
-          placeholder="Paste a canonical Solana mint address"
+          placeholder="Paste Solana mint address"
           autoComplete="off"
           spellCheck="false"
           aria-describedby="mint-note"
@@ -171,7 +171,7 @@ export function TransferFormCard({
       )}
 
       <div className="preset-row" aria-label="Sample mints">
-        <span className="preset-label">Try sample:</span>
+        <span className="preset-label">Samples:</span>
         {PRESETS.map((preset) => (
           <button
             key={preset.label}
@@ -185,7 +185,7 @@ export function TransferFormCard({
       </div>
 
       <div className="field-meta" id="mint-note">
-        <span>Network</span>
+        <span>Verification source</span>
         <strong>Solana mainnet</strong>
       </div>
 
@@ -225,7 +225,7 @@ export function TransferFormCard({
             id="recipient"
             value={recipient}
             onChange={(event) => onRecipientChange(event.target.value)}
-            placeholder="Paste the exact recipient address"
+            placeholder="Paste exact recipient wallet"
             autoComplete="off"
             spellCheck="false"
           />
@@ -272,11 +272,7 @@ export function TransferFormCard({
                 ))}
               </ul>
               <label className="ack-row">
-                <input
-                  type="checkbox"
-                  checked={riskAck}
-                  onChange={(event) => onRiskAckToggle(event.target.checked)}
-                />
+                <input type="checkbox" checked={riskAck} onChange={(event) => onRiskAckToggle(event.target.checked)} />
                 <span>I reviewed these warnings and still want to send this token.</span>
               </label>
             </div>

@@ -90,10 +90,10 @@ export function WorkspaceSection(props: WorkspaceSectionProps) {
     <section className="workspace" id="check" aria-label="Signal card workspace">
       <div className="section-intro">
         <div>
-          <p className="section-label">01 / CHECK</p>
+          <p className="section-label">TOKEN INSPECTOR &amp; SAFE SEND</p>
           <h2>Inspect a token before it moves.</h2>
         </div>
-        <p className="section-helper">One canonical mint. Three evidence lanes. Nothing is signed without your wallet.</p>
+        <p className="section-helper">Canonical mint verification paired with an exact-byte Solana transfer builder.</p>
       </div>
 
       <div className="mode-bar">
