@@ -98,6 +98,22 @@ export function SignalCardPanel({
   const showImage = Boolean(result?.status === 'Genuine' && result.imageUrl && !imgFailed);
   const imageReady = showImage && loadedImageUrl === result?.imageUrl;
 
+  const activeMintAuth = Boolean(result?.onChain?.mintAuthority);
+  const activeFreezeAuth = Boolean(result?.onChain?.freezeAuthority);
+  const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
+  const verdictScoreNote =
+    state === 'genuine'
+      ? `Score ${scoreValue ?? 100} = +40 Market +40 RPC +20 ID (60/60 authority pts · revoked)`
+      : state === 'risk'
+        ? `Override: KNOWN_LOOKALIKE · Raw RPC score (${scoreValue ?? '—'}) cannot clear a copycat block`
+        : state === 'caution' && activeMintAuth && activeFreezeAuth
+          ? `Score ${scoreValue ?? 40} = 100 evidence −30 Mint −30 Freeze (Authority pts: 0/60)`
+          : state === 'caution' && (activeMintAuth || activeFreezeAuth)
+            ? `Authority penalty (−30 pts) applied · Explicit confirmation required`
+            : state === 'caution' && hasSymbolMismatch
+              ? `Symbol divergence (−25 pts) · Authority checks passed`
+              : null;
+
   return (
     <div id="lanes" className={`result-card result-${state}`} aria-live="polite">
       <div className="result-top">
@@ -185,6 +201,7 @@ export function SignalCardPanel({
             <div>
               <strong>{statusCopy.label}</strong>
               <p>{statusCopy.text}</p>
+              {verdictScoreNote && <span className="verdict-score-note">{verdictScoreNote}</span>}
             </div>
           </div>
 
@@ -211,8 +228,8 @@ export function SignalCardPanel({
                       : '—'}
                   </strong>
                 </div>
-                <div className="metric-box">
-                  <span>Market Cap</span>
+                <div className="metric-box" title="CoinGecko global market capitalization across all supported chains">
+                  <span>Market Cap (All Chains)</span>
                   <strong>{formatUsd(result?.market?.marketCapUsd)}</strong>
                 </div>
                 <div className="metric-box">
@@ -322,8 +339,8 @@ export function SignalCardPanel({
                       <span>Token Standard</span>
                       <strong className={tokenStandard.isToken2022 ? 'auth-warn' : ''}>{tokenStandard.label}</strong>
                     </div>
-                    <div className="onchain-pill-box">
-                      <span>Total Supply</span>
+                    <div className="onchain-pill-box" title="On-chain supply for this Solana SPL / Token-2022 mint">
+                      <span>Total Supply (Solana)</span>
                       <strong>{formatSupply(result?.supplyUi)}</strong>
                     </div>
                     <div className="onchain-pill-box">

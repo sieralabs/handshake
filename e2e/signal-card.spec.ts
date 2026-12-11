@@ -271,7 +271,9 @@ test.describe('Signal Card browser flow', () => {
     await expect(card.getByText('Top-10 Holders (41.0% of supply)')).toBeVisible();
     await expect(card.getByText('via Solana RPC', { exact: true })).toBeVisible();
     await expect(card.getByText('Token Standard')).toBeVisible();
-    await expect(card.getByText('Total Supply')).toBeVisible();
+    await expect(card.getByText('Market Cap (All Chains)')).toBeVisible();
+    await expect(card.getByText('Total Supply (Solana)')).toBeVisible();
+    await expect(card.getByText(/0\/60 authority/i).first()).toBeVisible();
     await expect(card.getByText('1M', { exact: true })).toBeVisible();
     await expect(card.getByRole('link', { name: 'CoinGecko' })).toHaveAttribute('href', 'https://www.coingecko.com/en/api');
     expect(requestedMints).toEqual([USDC]);

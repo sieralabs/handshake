@@ -35,7 +35,7 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     group: 'OVERVIEW',
     title: 'What is handshake',
     kicker: 'DOCS · OVERVIEW',
-    lead: 'Handshake verifies whether a Solana mint or transfer target is canonical before your wallet signs—just like confirming a bank recipient name prior to sending.',
+    lead: 'Handshake verifies whether a Solana mint or transfer target is canonical, authority-safe, and free of copycat spoofs before your wallet signs.',
     paragraphs: [
       'Scam copycats clone popular token names, ticker symbols, and lookalike addresses. Meanwhile, Token-2022 mints with an active permanent delegate can transfer or burn tokens from holder accounts even after delivery.',
       'Handshake intercepts that pre-sign moment across CoinGecko market telemetry, Helius / Solana Mainnet RPC asset data, and a curated lookalike impersonation registry.'
