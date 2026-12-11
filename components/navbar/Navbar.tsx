@@ -29,7 +29,6 @@ export function Navbar({ wallet, connecting, onConnect }: NavbarProps) {
           <a href="#check">Inspector</a>
           <a href="#lanes">Verification</a>
           <a href="#pricing">API &amp; Pricing</a>
-          <Link href="/dashboard">Console</Link>
           <a href="#faq">FAQ</a>
         </div>
 

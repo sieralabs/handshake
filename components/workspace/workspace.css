@@ -1,5 +1,5 @@
 .workspace {
-  padding: 36px 0 38px;
+  padding: 40px 0 42px;
 }
 
 .section-intro {
@@ -7,7 +7,7 @@
   justify-content: space-between;
   gap: 20px;
   align-items: flex-end;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .section-label {
@@ -15,7 +15,7 @@
 }
 
 .section-intro h2 {
-  font-size: 25px;
+  font-size: clamp(24px, 2.8vw, 32px);
 }
 
 .mode-bar {
@@ -24,30 +24,31 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
 }
 
 .mode-switch {
   display: inline-flex;
   padding: 4px;
-  background: #e5ebe6;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 10px;
 }
 
 .mode-switch button {
   padding: 8px 22px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: var(--muted);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 700;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .mode-switch button.active {
-  color: var(--ink);
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(17, 34, 27, 0.08);
+  color: var(--on-dark);
+  background: var(--green);
 }
 
 .recent-row {
@@ -60,23 +61,23 @@
 }
 
 .recent-chip {
-  padding: 5px 9px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
+  background: var(--panel);
+  color: var(--ink-2);
   font: 500 10px var(--mono);
 }
 
 .recent-chip:hover {
-  border-color: var(--green);
+  border-color: rgba(94, 234, 212, 0.45);
   color: var(--green);
 }
 
 .workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.12fr);
-  gap: 18px;
+  gap: 20px;
   align-items: start;
 }
 
@@ -85,7 +86,7 @@
   flex-direction: column;
   padding: 26px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--card);
 }
 
@@ -113,17 +114,22 @@
   white-space: nowrap;
 }
 
+.connection-state.is-connected {
+  color: var(--green);
+}
+
 .connection-state.is-connected .status-dot {
   background: var(--green);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.7);
 }
 
 .wallet-error,
 .input-error {
   margin: 0 0 14px;
-  padding: 9px 12px;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
   background: var(--amber-bg);
-  border: 1px solid #f0cab3;
+  border: 1px solid rgba(245, 185, 99, 0.35);
   color: var(--amber);
   font-size: 12px;
 }
@@ -144,13 +150,13 @@
 }
 
 .address-field input {
-  padding-right: 68px;
+  padding-right: 72px;
   font-family: var(--mono);
   font-size: 12px;
 }
 
 .address-field.has-clear input {
-  padding-right: 118px;
+  padding-right: 124px;
 }
 
 .field-actions {
@@ -165,7 +171,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 10px 0 16px;
+  margin: 12px 0 16px;
 }
 
 .preset-label {
@@ -175,23 +181,24 @@
 }
 
 .preset-chip {
-  padding: 4px 9px;
+  padding: 5px 10px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #f7f9f6;
-  color: var(--ink);
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--ink-2);
   font: 500 11px var(--mono);
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
 .preset-chip:hover,
 .preset-chip.active {
-  border-color: var(--green);
+  border-color: rgba(94, 234, 212, 0.45);
   background: var(--green-soft);
   color: var(--green);
 }
 
 .preset-chip.preset-caution:hover {
-  border-color: var(--amber);
+  border-color: rgba(245, 185, 99, 0.45);
   background: var(--amber-bg);
   color: var(--amber);
 }
@@ -230,7 +237,7 @@
   padding: 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #f9fbf9;
+  background: var(--panel-2);
 }
 
 .context-panel-title {
@@ -246,7 +253,7 @@
   padding-left: 16px;
   color: var(--muted);
   font-size: 12px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .pay-uri-box {
@@ -254,10 +261,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 7px;
+  background: var(--panel);
   font: 400 11px var(--mono);
   color: var(--ink);
 }
@@ -271,7 +278,7 @@
 .privacy {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 9px;
   margin: 18px 0 0;
   color: var(--muted);
   font-size: 11px;
@@ -285,15 +292,16 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   font-style: normal;
   font: 500 10px var(--mono);
+  color: var(--ink-2);
 }
 
 .send-fields {
   display: grid;
   gap: 6px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .send-fields label {
@@ -304,8 +312,8 @@ select {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfcfa;
+  border-radius: 9px;
+  background: var(--panel-2);
   color: var(--ink);
   font: inherit;
   font-size: 13px;
@@ -319,11 +327,11 @@ select {
 
 .risk-gate {
   margin-top: 12px;
-  padding: 12px;
-  border: 1px solid #e8c3ad;
-  border-radius: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(245, 185, 99, 0.35);
+  border-radius: 9px;
   background: var(--amber-bg);
-  color: #6b3418;
+  color: #f8d399;
   font-size: 12px;
   line-height: 1.5;
 }
@@ -342,15 +350,16 @@ select {
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  color: #6b3418;
+  color: var(--ink);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .ack-row input {
   width: auto;
   margin-top: 2px;
+  accent-color: var(--green);
 }
 
 .send-button {
@@ -359,9 +368,9 @@ select {
 
 .receipt {
   margin-top: 14px;
-  padding: 12px;
-  border: 1px solid #c3dccb;
-  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  border-radius: 9px;
   background: var(--green-soft);
   font-size: 12px;
 }
@@ -380,17 +389,19 @@ select {
 .receipt dd {
   margin: 0;
   min-width: 0;
+  color: var(--ink);
 }
 
 .receipt code {
   display: block;
   overflow-wrap: anywhere;
   font: 11px var(--mono);
+  color: var(--green);
 }
 
 .receipt a {
   color: var(--green);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 @media (max-width: 960px) {

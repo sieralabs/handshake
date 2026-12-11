@@ -16,7 +16,9 @@ export function PricingSection() {
       <section className="pricing-section" id="pricing" aria-labelledby="pricing-title">
         <div className="pricing-heading">
           <p className="section-label">API ACCESS &amp; TIERS</p>
-          <h2 id="pricing-title">Free to inspect. Paid for scale.</h2>
+          <h2 id="pricing-title">
+            Free to inspect. <em>Paid for scale.</em>
+          </h2>
           <p className="section-helper">
             Sign in with your Solana wallet in the Developer Console to issue Explorer keys, activate a 14-day Pro
             trial, or upgrade via Mainnet USDC.

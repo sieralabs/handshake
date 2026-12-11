@@ -12,7 +12,9 @@ export function TeamsAndFaqFooter() {
       <section className="team-cta">
         <div>
           <p className="card-kicker">OPEN-SOURCE VERIFICATION STACK</p>
-          <h2>Build pre-sign trust into every wallet transfer.</h2>
+          <h2>
+            Build pre-sign trust <em>into every wallet transfer.</em>
+          </h2>
           <p>Audit the risk engine, lookalike registry, and SPL transfer builder on GitHub, or email our team.</p>
         </div>
         <div className="team-actions">

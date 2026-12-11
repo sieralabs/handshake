@@ -1,9 +1,17 @@
 .topbar-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 0 -36px;
+  padding: 0 36px;
   border-bottom: 1px solid var(--line);
+  background: rgba(20, 20, 22, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .topbar {
-  height: 76px;
+  height: 70px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -13,7 +21,7 @@
 .brand-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   min-width: 0;
 }
 
@@ -23,9 +31,10 @@
   gap: 9px;
   color: var(--ink);
   text-decoration: none;
+  font-family: var(--disp);
   font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.05em;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
 .logo-mark {
@@ -34,17 +43,17 @@
   width: 28px;
   height: 28px;
   border-radius: 7px 7px 7px 2px;
-  color: #fff;
-  background: var(--dark);
-  font: 700 15px Georgia, serif;
+  color: var(--on-dark);
+  background: var(--green);
+  font: 700 15px var(--disp);
 }
 
 .product-badge {
-  padding: 3px 8px;
-  border: 1px solid var(--line);
+  padding: 3px 9px;
+  border: 1px solid rgba(94, 234, 212, 0.28);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--muted);
+  background: var(--green-soft);
+  color: var(--green);
   font: 500 10px var(--mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -54,14 +63,14 @@
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
 }
 
 .nav-links a {
   color: var(--muted);
   text-decoration: none;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   transition: color 0.15s ease;
 }
 
@@ -79,41 +88,45 @@
 .nav-pill {
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.75);
-  color: var(--ink);
+  border-radius: 8px;
+  background: rgba(243, 245, 248, 0.04);
+  color: var(--ink-2);
   text-decoration: none;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .nav-pill:hover {
-  border-color: #aebfb5;
-  background: #fff;
+  border-color: rgba(94, 234, 212, 0.45);
+  background: var(--green-soft);
+  color: var(--green);
 }
 
 .connect-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 9px 14px;
-  border: 1px solid #b5c4ba;
-  border-radius: 7px;
-  background: #fff;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--panel-2);
   color: var(--ink);
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .connect-button:hover:not(:disabled) {
   border-color: var(--green);
+  background: rgba(94, 234, 212, 0.08);
 }
 
 .connect-button.is-connected {
-  border-color: #9fd3b3;
+  border-color: rgba(94, 234, 212, 0.42);
   background: var(--green-soft);
-  color: var(--dark);
+  color: var(--green);
 }
 
 .wallet-dot {
@@ -121,6 +134,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--green);
+  box-shadow: 0 0 8px rgba(94, 234, 212, 0.7);
 }
 
 @media (max-width: 960px) {
@@ -130,8 +144,13 @@
 }
 
 @media (max-width: 760px) {
+  .topbar-wrap {
+    margin: 0 -20px;
+    padding: 0 20px;
+  }
+
   .topbar {
-    height: 66px;
+    height: 64px;
     gap: 10px;
   }
 
@@ -142,8 +161,13 @@
 }
 
 @media (max-width: 420px) {
+  .topbar-wrap {
+    margin: 0 -16px;
+    padding: 0 16px;
+  }
+
   .connect-button {
-    padding: 8px 11px;
+    padding: 7px 11px;
     font-size: 10px;
   }
 }
