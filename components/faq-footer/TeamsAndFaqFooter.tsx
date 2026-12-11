@@ -179,7 +179,7 @@ export function SiteFooter() {
           </svg>
           <span>markets</span>
         </DockHashLink>
-        <Link href="/architecture" className="dock-tab">
+        <Link href="/architecture" className={`dock-tab ${pathname === '/architecture' ? 'dock-tab-accent' : ''}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="4" width="7" height="7" rx="1.5" />
             <rect x="13" y="13" width="7" height="7" rx="1.5" />
@@ -187,7 +187,7 @@ export function SiteFooter() {
           </svg>
           <span>arch</span>
         </Link>
-        <Link href="/dashboard" className="dock-tab dock-tab-accent">
+        <Link href="/dashboard" className={`dock-tab ${onHome || pathname === '/dashboard' ? 'dock-tab-accent' : ''}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="5" width="16" height="14" rx="3" />
             <path d="M8 12h4m-2-2v4M15.5 12h.01" />

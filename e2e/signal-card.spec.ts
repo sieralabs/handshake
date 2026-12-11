@@ -365,6 +365,8 @@ test.describe('Share link', () => {
     await page.goto('/#surfaces');
     await expect(page).toHaveURL(/\/architecture#surfaces$/);
     await expect(page.locator('#surfaces')).toBeVisible();
+    await expect(page.locator('#pipeline')).toBeVisible();
+    await expect(page.locator('#transfer-guard')).toBeVisible();
   });
 
   test('renders documentation, terms, and privacy pages cleanly', async ({ page }) => {

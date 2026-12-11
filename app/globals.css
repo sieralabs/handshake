@@ -146,6 +146,18 @@ summary:focus-visible {
   gap: 8px;
 }
 
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--ember-400);
+  font: 600 11px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .eyebrow-dot,
 .status-dot,
 .state-dot {
@@ -179,6 +191,14 @@ h2 {
   font-weight: 700;
   letter-spacing: -0.032em;
   color: var(--ink);
+}
+
+.section-intro {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-end;
+  margin-bottom: 22px;
 }
 
 .section-helper {
@@ -363,6 +383,10 @@ input::placeholder {
 @media (max-width: 760px) {
   .shell {
     padding: 0 18px;
+  }
+
+  .section-intro {
+    display: block;
   }
 
   .section-helper {
