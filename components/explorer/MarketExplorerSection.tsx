@@ -2,8 +2,24 @@
 
 import { useState } from 'react';
 import './explorer.css';
-import { WATCHLIST_TOKENS } from '../../lib/handshake-content';
+import { WATCHLIST_TOKENS, type WatchlistToken } from '../../lib/handshake-content';
 import { shorten } from '../../lib/format';
+
+function TokenAvatar({ item }: { item: WatchlistToken }) {
+  return (
+    <span className={`watch-avatar avatar-${item.category}`}>
+      {item.logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={item.logoUrl} alt="" className="watch-avatar-img" />
+      ) : (
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3l8 4v5c0 5-3.4 8.7-8 9.9-4.6-1.2-8-4.9-8-9.9V7l8-4z" />
+          <path d="M12 8v4m0 4h.01" />
+        </svg>
+      )}
+    </span>
+  );
+}
 
 interface MarketExplorerSectionProps {
   onInspectMint: (mint: string) => void;
@@ -105,7 +121,7 @@ export function MarketExplorerSection({ onInspectMint }: MarketExplorerSectionPr
                 <tr key={item.mint}>
                   <td>
                     <div className="watch-asset-cell">
-                      <span className={`watch-avatar avatar-${item.category}`}>{item.symbol.slice(0, 3)}</span>
+                      <TokenAvatar item={item} />
                       <div>
                         <div className="watch-name-row">
                           <strong>{item.name}</strong>
@@ -138,7 +154,7 @@ export function MarketExplorerSection({ onInspectMint }: MarketExplorerSectionPr
             <article key={item.mint} className="watch-card">
               <div className="watch-card-top">
                 <div className="watch-asset-cell">
-                  <span className={`watch-avatar avatar-${item.category}`}>{item.symbol.slice(0, 3)}</span>
+                  <TokenAvatar item={item} />
                   <div>
                     <strong>{item.name}</strong>
                     <small>

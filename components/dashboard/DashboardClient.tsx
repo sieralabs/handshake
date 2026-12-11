@@ -83,8 +83,8 @@ function writePendingCheckout(pending: StoredPendingCheckout | null): void {
 const TIER_LABELS: Record<TierId, string> = {
   explorer: 'Explorer · Free',
   pro_trial: 'Pro 14-Day Trial',
-  pro: 'Pro · $49/mo',
-  institutional: 'Institutional · $499/mo'
+  pro: 'Pro · 10 USDC/mo',
+  institutional: 'Institutional · 50 USDC/mo'
 };
 
 export function DashboardClient() {
@@ -642,7 +642,7 @@ export function DashboardClient() {
                   <strong>Pro &amp; Institutional Passes</strong>
                   <small>Up to 1,500 RPM · 2M lookups/mo via Mainnet USDC</small>
                 </div>
-                <span className="dash-pill">49 / 499 USDC</span>
+                <span className="dash-pill">10 / 50 USDC</span>
               </div>
             </div>
             <div className="dash-spec-foot">
@@ -821,7 +821,7 @@ export function DashboardClient() {
             <div className="dash-upgrade-row">
               {!isInstitutional && (
                 <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void startCheckout('pro')}>
-                  Upgrade Pro · 49 USDC
+                  Upgrade Pro · 10 USDC
                 </button>
               )}
               <button
@@ -830,7 +830,7 @@ export function DashboardClient() {
                 disabled={actionBusy}
                 onClick={() => void startCheckout('institutional')}
               >
-                {isInstitutional ? 'Renew Institutional · 499 USDC' : 'Upgrade Institutional · 499 USDC'}
+                {isInstitutional ? 'Renew Institutional · 50 USDC' : 'Upgrade Institutional · 50 USDC'}
               </button>
               {isInstitutional && (
                 <span className="dash-upgrade-note">Institutional active · Pro downgrade disabled to preserve remaining term.</span>

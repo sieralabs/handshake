@@ -20,6 +20,7 @@ export interface WatchlistToken {
   mint: string;
   symbol: string;
   name: string;
+  logoUrl?: string;
   badge: string;
   category: 'genuine' | 'caution' | 'lookalike';
   authorities: string;
@@ -34,6 +35,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
     symbol: 'BONK',
     name: 'Bonk',
+    logoUrl: '/tokens/bonk.jpg',
     badge: 'canonical',
     category: 'genuine',
     authorities: 'Mint & Freeze revoked',
@@ -46,6 +48,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     mint: 'So11111111111111111111111111111111111111112',
     symbol: 'wSOL',
     name: 'Wrapped SOL',
+    logoUrl: '/tokens/sol.png',
     badge: 'native wrap',
     category: 'genuine',
     authorities: 'System native mint',
@@ -58,6 +61,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
     symbol: 'JUP',
     name: 'Jupiter',
+    logoUrl: '/tokens/jup.png',
     badge: 'canonical',
     category: 'genuine',
     authorities: 'Mint & Freeze revoked',
@@ -70,6 +74,7 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
     symbol: 'USDC',
     name: 'USD Coin',
+    logoUrl: '/tokens/usdc.png',
     badge: 'issuer guard',
     category: 'caution',
     authorities: 'Mint & Freeze active (-60)',
@@ -221,7 +226,7 @@ export const REVENUE_STREAMS: readonly RevenueStream[] = [
     summary: 'Wallets, bots, and merchant backends query GET /api/signal/:mint as a deterministic pre-flight check.',
     points: [
       'Free Explorer tier (30 req/min) instant self-serve in Console',
-      'Pro 14-day trial -> $49/mo · 300 req/min · 100k lookups',
+      'Pro 14-day trial -> 10 USDC/mo · 300 req/min · 100k lookups',
       'Per-key SHA-256 metering with SQLite monthly quota accounting'
     ],
     buyer: 'Trading bots, Telegram terminals & commerce APIs'
@@ -244,7 +249,7 @@ export const REVENUE_STREAMS: readonly RevenueStream[] = [
     title: 'Institutional Lookalike Protection',
     summary: 'High-volume API capacity paired with custom lookalike impersonation entries settled directly in Mainnet USDC.',
     points: [
-      'Institutional tier · $499/mo · 1,500 req/min · 2M lookups',
+      'Institutional tier · 50 USDC/mo · 1,500 req/min · 2M lookups',
       'Passwordless Ed25519 Sign-In With Solana wallet authentication',
       'Direct SPL Mainnet USDC checkout with on-chain memo verification'
     ],
@@ -265,8 +270,8 @@ export interface PricingTier {
 export const PRICING: readonly PricingTier[] = [
   {
     name: 'Explorer',
-    price: '$0',
-    period: 'free forever',
+    price: '0 USDC',
+    period: 'free forever w/ wallet auth',
     blurb: 'For individuals checking a token before a transfer.',
     features: [
       'Web Signal Card for any Solana mint',
@@ -278,8 +283,8 @@ export const PRICING: readonly PricingTier[] = [
   },
   {
     name: 'Pro',
-    price: '$49',
-    period: 'per month, billed monthly',
+    price: '10 USDC',
+    period: 'per month, billed in USDC after 14-day trial',
     blurb: 'For wallets, bots, and merchants screening transfers in-app.',
     features: [
       'Everything in Explorer',
@@ -292,8 +297,8 @@ export const PRICING: readonly PricingTier[] = [
   },
   {
     name: 'Institutional',
-    price: '$499',
-    period: 'per month, billed monthly',
+    price: '50 USDC',
+    period: 'per month, billed in Mainnet USDC',
     blurb: 'For exchanges, custodians, and payment rails with compliance needs.',
     features: [
       'Everything in Pro',
@@ -324,7 +329,7 @@ export const FAQS = [
   },
   {
     q: 'How do Developer Console login and USDC billing work?',
-    a: 'The Developer Console (/dashboard) authenticates purely via cryptographic Ed25519 Sign-In With Solana messages — no passwords or email. You can generate Explorer or 14-day Pro Trial API keys immediately, and upgrade to Pro ($49) or Institutional ($499) via verified Mainnet SPL USDC settlement.'
+    a: 'The Developer Console (/dashboard) authenticates purely via cryptographic Ed25519 Sign-In With Solana messages — no passwords or email. You can generate Explorer or 14-day Pro Trial API keys immediately, and upgrade to Pro (10 USDC/mo) or Institutional (50 USDC/mo) via verified Mainnet SPL USDC settlement.'
   },
   {
     q: 'What does Unknown mean?',
