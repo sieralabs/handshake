@@ -42,8 +42,13 @@ export function formatUsd(value: number | undefined): string {
 
 export function formatSupply(value: number | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  if (value === 0) return '0';
+  if (Math.abs(value) < 0.0001) return value.toExponential(2);
+  if (Math.abs(value) < 1) {
+    return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 }).format(value);
+  }
   return new Intl.NumberFormat('en-US', {
-    notation: value >= 10_000 ? 'compact' : 'standard',
+    notation: Math.abs(value) >= 10_000 ? 'compact' : 'standard',
     maximumFractionDigits: 2
   }).format(value);
 }
