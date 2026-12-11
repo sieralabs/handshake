@@ -40,6 +40,19 @@ export function formatUsd(value: number | undefined): string {
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+export function formatSupply(value: number | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  if (value === 0) return '0';
+  if (Math.abs(value) < 0.0001) return value.toExponential(2);
+  if (Math.abs(value) < 1) {
+    return new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 }).format(value);
+  }
+  return new Intl.NumberFormat('en-US', {
+    notation: Math.abs(value) >= 10_000 ? 'compact' : 'standard',
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
 export async function copyTextSafe(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

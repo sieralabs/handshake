@@ -2,10 +2,21 @@
 
 import { useState } from 'react';
 import './signal-card.css';
+import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 import type { TokenVerificationResult } from '../../lib/handshake-service';
 import type { SignalCheck } from '../../lib/signal-card';
 import type { WorkspaceMode } from '../../hooks/useMintInspection';
-import { copyTextSafe, formatTime, formatUsd, shorten } from '../../lib/format';
+import { copyTextSafe, formatSupply, formatTime, formatUsd, shorten } from '../../lib/format';
+
+const SPL_TOKEN_PROGRAM = TOKEN_PROGRAM_ID.toBase58();
+const SPL_TOKEN_2022_PROGRAM = TOKEN_2022_PROGRAM_ID.toBase58();
+
+function formatTokenStandard(programId: string | undefined): { label: string; isToken2022: boolean } {
+  if (!programId) return { label: '—', isToken2022: false };
+  if (programId === SPL_TOKEN_2022_PROGRAM) return { label: 'Token-2022', isToken2022: true };
+  if (programId === SPL_TOKEN_PROGRAM) return { label: 'SPL Token', isToken2022: false };
+  return { label: shorten(programId), isToken2022: false };
+}
 
 interface SparklineGeometry {
   coords: string;
@@ -264,62 +275,85 @@ export function SignalCardPanel({
             </div>
 
             <div className="signal-col-checks">
-              <div className="onchain-grid">
-                <div className="onchain-pill-box">
-                  <span>Mint Authority</span>
-                  <strong
-                    className={
-                      result?.onChain?.mintAuthority === null
-                        ? 'auth-safe'
-                        : result?.onChain?.mintAuthority
-                          ? 'auth-warn'
-                          : ''
-                    }
-                  >
-                    {result?.onChain?.mintAuthority === null ? 'Revoked ✓' : result?.onChain?.mintAuthority ? 'Active !' : '—'}
-                  </strong>
-                </div>
-                <div className="onchain-pill-box">
-                  <span>Freeze Authority</span>
-                  <strong
-                    className={
-                      result?.onChain?.freezeAuthority === null
-                        ? 'auth-safe'
-                        : result?.onChain?.freezeAuthority
-                          ? 'auth-warn'
-                          : ''
-                    }
-                  >
-                    {result?.onChain?.freezeAuthority === null
-                      ? 'Revoked ✓'
-                      : result?.onChain?.freezeAuthority
-                        ? 'Active !'
-                        : '—'}
-                  </strong>
-                </div>
-                <div className="onchain-pill-box">
-                  <span>
-                    Top-10 Holders{' '}
-                    {typeof result?.onChain?.top10Share === 'number'
-                      ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
-                      : ''}
-                  </span>
-                  {typeof result?.onChain?.top10Share === 'number' ? (
-                    <div className="conc-bar">
-                      <div
-                        className={`conc-fill ${result.onChain.top10Share > 0.5 ? 'warn' : ''}`}
-                        style={{ width: `${Math.min(100, Math.max(4, result.onChain.top10Share * 100))}%` }}
-                      />
+              {(() => {
+                const tokenStandard = formatTokenStandard(result?.onChain?.tokenProgram);
+                const holderSourceLabel =
+                  result?.onChain?.top10Source === 'coingecko'
+                    ? 'via CoinGecko'
+                    : result?.onChain?.top10Source === 'helius'
+                      ? 'via Solana RPC'
+                      : null;
+
+                return (
+                  <div className="onchain-grid">
+                    <div className="onchain-pill-box">
+                      <span>Mint Authority</span>
+                      <strong
+                        className={
+                          result?.onChain?.mintAuthority === null
+                            ? 'auth-safe'
+                            : result?.onChain?.mintAuthority
+                              ? 'auth-warn'
+                              : ''
+                        }
+                      >
+                        {result?.onChain?.mintAuthority === null ? 'Revoked ✓' : result?.onChain?.mintAuthority ? 'Active !' : '—'}
+                      </strong>
                     </div>
-                  ) : (
-                    <strong className="holders-unavailable">Holder data unavailable</strong>
-                  )}
-                </div>
-                <div className="onchain-pill-box">
-                  <span>Decimals</span>
-                  <strong>{typeof result?.decimals === 'number' ? String(result.decimals) : '—'}</strong>
-                </div>
-              </div>
+                    <div className="onchain-pill-box">
+                      <span>Freeze Authority</span>
+                      <strong
+                        className={
+                          result?.onChain?.freezeAuthority === null
+                            ? 'auth-safe'
+                            : result?.onChain?.freezeAuthority
+                              ? 'auth-warn'
+                              : ''
+                        }
+                      >
+                        {result?.onChain?.freezeAuthority === null
+                          ? 'Revoked ✓'
+                          : result?.onChain?.freezeAuthority
+                            ? 'Active !'
+                            : '—'}
+                      </strong>
+                    </div>
+                    <div className="onchain-pill-box">
+                      <span>Token Standard</span>
+                      <strong className={tokenStandard.isToken2022 ? 'auth-warn' : ''}>{tokenStandard.label}</strong>
+                    </div>
+                    <div className="onchain-pill-box">
+                      <span>Total Supply</span>
+                      <strong>{formatSupply(result?.supplyUi)}</strong>
+                    </div>
+                    <div className="onchain-pill-box">
+                      <span>
+                        Top-10 Holders{' '}
+                        {typeof result?.onChain?.top10Share === 'number'
+                          ? `(${(result.onChain.top10Share * 100).toFixed(1)}% of supply)`
+                          : ''}
+                      </span>
+                      {typeof result?.onChain?.top10Share === 'number' ? (
+                        <>
+                          <div className="conc-bar">
+                            <div
+                              className={`conc-fill ${result.onChain.top10Share > 0.5 ? 'warn' : ''}`}
+                              style={{ width: `${Math.min(100, Math.max(4, result.onChain.top10Share * 100))}%` }}
+                            />
+                          </div>
+                          {holderSourceLabel && <small className="holders-source-note">{holderSourceLabel}</small>}
+                        </>
+                      ) : (
+                        <strong className="holders-unavailable">Holder data unavailable</strong>
+                      )}
+                    </div>
+                    <div className="onchain-pill-box">
+                      <span>Decimals</span>
+                      <strong>{typeof result?.decimals === 'number' ? String(result.decimals) : '—'}</strong>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {positiveChecks.length > 0 && (
                 <div className="checks-section">
