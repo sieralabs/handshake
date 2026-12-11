@@ -7,13 +7,15 @@ import { handshakeService, type TokenVerificationResult, type VerificationStatus
 import { RECENT_STORAGE_KEY } from '../lib/handshake-content';
 import { copyTextSafe, formatUsd, isValidMintFormat, shareUrlFor, shorten, type RecentEntry } from '../lib/format';
 
+export type WorkspaceMode = 'inspect' | 'send' | 'receive';
+
 interface UseMintInspectionOptions {
   wallet: WalletSelection | null;
   onResetSend: () => void;
 }
 
 export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOptions) {
-  const [mode, setMode] = useState<'send' | 'receive'>('send');
+  const [mode, setMode] = useState<WorkspaceMode>('inspect');
   const [mint, setMint] = useState('');
   const [amount, setAmount] = useState('');
   const [inputError, setInputError] = useState<string | null>(null);

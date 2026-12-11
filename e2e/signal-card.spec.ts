@@ -406,6 +406,7 @@ test.describe('Safe SPL send', () => {
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
     await expect(page.getByText('Wallet connected')).toBeVisible();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
 
     await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
     await page.getByLabel('Transfer amount').fill('1.5');
@@ -451,6 +452,7 @@ test.describe('Safe SPL send', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
     await page.getByLabel('Transfer amount').fill('1');
     await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
@@ -471,6 +473,7 @@ test.describe('Safe SPL send', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByLabel('Solana mint address').fill(GENUINE);
     await page.getByLabel('Transfer amount').fill('1');
     await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
@@ -495,6 +498,7 @@ test.describe('Safe SPL send', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
     await page.getByLabel('Transfer amount').fill('1');
     await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
@@ -507,6 +511,7 @@ test.describe('Safe SPL send', () => {
     await expect(page.getByText('Check the earlier transfer below before sending again.')).toBeVisible();
 
     await page.reload();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('status', { name: 'Pending transfer' })).toContainText(FAKE_SIGNATURE);
     await page.getByRole('button', { name: 'Check transfer status' }).click();
     await expect(page.getByText('The earlier transfer confirmed on-chain. Do not send it again.')).toBeVisible();
@@ -516,6 +521,7 @@ test.describe('Safe SPL send', () => {
   test('rejects comma decimals instead of reinterpreting the amount', async ({ page }) => {
     await installFixtures(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByLabel('Transfer amount').fill('1,5');
     await expect(page.getByText('using a dot for decimals and no commas')).toBeVisible();
   });
@@ -527,9 +533,11 @@ test.describe('Safe SPL send', () => {
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
     await page.getByLabel('Solana mint address').fill(GENUINE);
-    await page.getByLabel('Transfer amount').fill('1');
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
     await expect(page.locator('.result-card').getByText('Genuine signal')).toBeVisible();
+    await page.getByRole('button', { name: /Proceed to Safe Send/ }).click();
+    await expect(page.getByLabel('Transfer amount')).toBeFocused();
+    await page.getByLabel('Transfer amount').fill('1');
 
     await page.getByLabel('Recipient wallet address').fill('not-a-wallet');
     await expect(page.locator('p.input-error[role="alert"]')).toContainText('canonical Solana address');
@@ -544,6 +552,7 @@ test.describe('Safe SPL send', () => {
     await page.goto('/');
 
     await page.getByRole('button', { name: 'Connect wallet' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.getByLabel('Solana mint address').fill(TOKEN2022_MISMATCH);
     await page.getByLabel('Transfer amount').fill('1');
     await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
@@ -597,6 +606,7 @@ test.describe('Safe SPL send', () => {
     for (const p of [page1, page2]) {
       await p.goto('/');
       await p.getByRole('button', { name: 'Connect wallet' }).click();
+      await p.getByRole('button', { name: 'Send', exact: true }).click();
       await p.getByLabel('Solana mint address').fill(ACTIVE_AUTHORITY);
       await p.getByLabel('Transfer amount').fill('1');
       await p.getByLabel('Recipient wallet address').fill(RECIPIENT);
