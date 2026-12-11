@@ -64,6 +64,7 @@
 
 .docs-article {
   min-width: 0;
+  scroll-margin-top: 86px;
 }
 
 .docs-hero-banner {

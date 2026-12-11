@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { DOC_GROUPS, DOC_SECTIONS } from '../../lib/docs-content';
 import { copyTextSafe } from '../../lib/format';
@@ -9,17 +9,24 @@ import './docs.css';
 export function DocsShell() {
   const [activeId, setActiveId] = useState(DOC_SECTIONS[0].id);
   const [copiedBlock, setCopiedBlock] = useState<string | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const syncFromHash = () => {
       const hash = window.location.hash.replace(/^#/, '');
       if (hash && DOC_SECTIONS.some((s) => s.id === hash)) {
         setActiveId(hash);
+      } else {
+        setActiveId(DOC_SECTIONS[0].id);
       }
     };
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
-    return () => window.removeEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+    };
   }, []);
 
   const currentIdx = Math.max(0, DOC_SECTIONS.findIndex((s) => s.id === activeId));
@@ -28,9 +35,17 @@ export function DocsShell() {
   const next = currentIdx < DOC_SECTIONS.length - 1 ? DOC_SECTIONS[currentIdx + 1] : null;
 
   const selectSection = (id: string) => {
+    if (id !== activeId) {
+      window.history.pushState(null, '', `#${id}`);
+    }
     setActiveId(id);
-    window.history.replaceState(null, '', `#${id}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => {
+      if (window.innerWidth <= 900) {
+        articleRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
   };
 
   return (
@@ -62,7 +77,7 @@ export function DocsShell() {
         </nav>
       </aside>
 
-      <article className="docs-article">
+      <article ref={articleRef} className="docs-article">
         {section.id === 'what-is-handshake' && (
           <div className="docs-hero-banner">
             {/* eslint-disable-next-line @next/next/no-img-element */}

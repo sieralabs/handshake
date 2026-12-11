@@ -374,6 +374,16 @@ test.describe('Share link', () => {
     await page.getByRole('navigation', { name: 'docs' }).getByRole('button', { name: 'Signal API reference' }).click();
     await expect(page.getByRole('heading', { name: 'Signal API reference' })).toBeVisible();
 
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'What is handshake' })).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole('heading', { name: 'Signal API reference' })).toBeVisible();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/docs');
+    await page.getByRole('button', { name: /NEXT.*Inspect a mint/ }).click();
+    await expect(page.getByRole('heading', { name: 'Inspect a mint' })).toBeInViewport();
+
     await page.goto('/terms');
     await expect(page.getByRole('heading', { name: 'the terms.' })).toBeVisible();
 
