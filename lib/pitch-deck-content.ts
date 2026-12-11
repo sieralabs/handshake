@@ -419,26 +419,26 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
     navLabel: 'API & SIWS',
     layout: 'api-terminal',
     kicker: '07 · DEVELOPER CONSOLE & SIGNAL API (/dashboard)',
-    title: 'passwordless ed25519 siws auth & one metered verification endpoint.',
+    title: 'passwordless siws auth & metered signal api.',
     subtitle:
       'Wallets, bots, and commerce checkouts issue SHA-256 hashed API keys in under 15 seconds with zero email or passwords.',
     steps: [
       {
         kicker: 'STEP 01 · SIWS LOGIN',
         title: 'Ed25519 Challenge & Verify',
-        body: 'Domain-bound nonce issued at POST /api/auth/challenge (handshake.sieralabs.com), signed in Solflare/Phantom, verified via Node crypto for HttpOnly sessions.',
+        body: 'Domain-bound nonce at POST /api/auth/challenge signed in Solflare/Phantom and verified via Node crypto.',
         code: 'POST /api/auth/verify'
       },
       {
         kicker: 'STEP 02 · KEY MANAGEMENT',
         title: 'One-Time Key Reveal & Rotate',
-        body: 'Keys are stored hashed (SHA-256) inside SQLite with instant per-key RPM caps, monthly lookup quotas, key rotation, and one-click revocation.',
+        body: 'SHA-256 hashed keys in SQLite with instant per-key RPM caps, monthly quotas, and one-click revoke.',
         code: 'POST /api/keys · /api/keys/rotate'
       },
       {
         kicker: 'STEP 03 · INTEGRATE',
         title: 'Deterministic Pre-Flight JSON',
-        body: 'Returns verdict status, 0–100 score, structured pass/warning checks, CoinGecko market payload, and authority flags with X-RateLimit headers.',
+        body: 'Returns verdict, 0–100 score, pass/warning checks, CoinGecko market metrics, and X-RateLimit headers.',
         code: 'GET /api/signal/:mint'
       }
     ],
@@ -536,7 +536,7 @@ export const PITCH_SLIDES: readonly PitchSlide[] = [
       }
     ],
     proofMetrics: [
-      { label: 'Automated Unit & Smoke Suite', value: '81 Vitest + 8 Node Passing', tone: 'sage' },
+      { label: 'Automated Unit & Smoke Suite', value: '82 Vitest + 8 Node Passing', tone: 'sage' },
       { label: 'Production Deployment', value: 'handshake.sieralabs.com Live', tone: 'ember' },
       { label: 'Interactive Surfaces', value: '/ · /architecture · /docs · /dashboard · /pitch', tone: 'neutral' },
       { label: 'Custody & Secrets', value: 'MIT Open Source · Zero Key Custody', tone: 'sage' }

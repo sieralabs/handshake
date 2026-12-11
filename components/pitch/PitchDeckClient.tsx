@@ -394,6 +394,29 @@ export function PitchDeckClient() {
       className={`slide-frame ${isActiveStage ? 'is-stage-active' : ''}`}
       aria-label={`Slide ${slide.number}: ${slide.title}`}
     >
+      {viewMode === 'stage' && (
+        <>
+          <button
+            type="button"
+            className="slide-edge-arrow is-prev no-print"
+            onClick={() => goTo(index - 1)}
+            disabled={index === 0}
+            aria-label="Previous slide"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="slide-edge-arrow is-next no-print"
+            onClick={() => goTo(index + 1)}
+            disabled={index === total - 1}
+            aria-label="Next slide"
+          >
+            ›
+          </button>
+        </>
+      )}
+
       <header className="slide-frame-head">
         <div className="slide-title-group">
           <p className="slide-kicker">{slide.kicker}</p>
@@ -411,8 +434,39 @@ export function PitchDeckClient() {
       <div className="slide-body">{renderSlideBody(slide, copiedCurl, handleCopyCurl)}</div>
 
       <footer className="slide-frame-foot">
-        <span>{PITCH_DECK_META.product}</span>
-        <span>{PITCH_DECK_META.track}</span>
+        <span className="slide-foot-meta">
+          {PITCH_DECK_META.product} · {PITCH_DECK_META.track}
+        </span>
+
+        {viewMode === 'stage' && (
+          <div className="slide-inline-nav no-print">
+            <button
+              type="button"
+              className="slide-inline-btn"
+              onClick={() => goTo(index - 1)}
+              disabled={index === 0}
+            >
+              ← Prev
+            </button>
+            <div className="slide-inline-progress" aria-hidden="true">
+              <div
+                className="slide-inline-progress-fill"
+                style={{ width: `${Math.round(((index + 1) / total) * 100)}%` }}
+              />
+            </div>
+            <span className="slide-inline-count">
+              {slide.number}/{String(total).padStart(2, '0')}
+            </span>
+            <button
+              type="button"
+              className="slide-inline-btn is-next"
+              onClick={() => goTo(index + 1)}
+              disabled={index === total - 1}
+            >
+              Next Slide →
+            </button>
+          </div>
+        )}
       </footer>
     </section>
   );
@@ -423,7 +477,7 @@ export function PitchDeckClient() {
         <div className="deck-toolbar-left">
           <span className="hero-kicker deck-kicker">
             <span className="eyebrow-dot" />
-            PITCH DECK · {PITCH_DECK_META.track.toUpperCase()}
+            PITCH DECK · 10 SLIDES
           </span>
           <span className="deck-score-pill">GENUINE SIGNAL BENCHMARK · 100/100</span>
         </div>
@@ -482,45 +536,11 @@ export function PitchDeckClient() {
         {PITCH_SLIDES.map((slide, idx) => renderSlideFrame(slide, idx, idx === activeIndex))}
       </div>
 
-      {viewMode === 'stage' && (
-        <>
-          <div className="deck-nav-controls no-print">
-            <button
-              type="button"
-              className="ghost-pill-btn"
-              onClick={() => goTo(activeIndex - 1)}
-              disabled={activeIndex === 0}
-            >
-              ← Previous
-            </button>
-
-            <div className="deck-progress-wrap" aria-label="Presentation progress">
-              <div className="deck-progress-bar">
-                <div
-                  className="deck-progress-fill"
-                  style={{ width: `${Math.round(((activeIndex + 1) / total) * 100)}%` }}
-                />
-              </div>
-              <span className="deck-kbd-hint">Keys: ← / → navigate · G all slides · N notes</span>
-            </div>
-
-            <button
-              type="button"
-              className="ember-btn"
-              onClick={() => goTo(activeIndex + 1)}
-              disabled={activeIndex === total - 1}
-            >
-              Next Slide →
-            </button>
-          </div>
-
-          {showNotes && (
-            <aside className="deck-notes-drawer no-print" aria-label="Speaker notes">
-              <span className="slide-card-kicker">SPEAKER NOTES · SLIDE {activeSlide.number}</span>
-              <p>{activeSlide.speakerNote}</p>
-            </aside>
-          )}
-        </>
+      {viewMode === 'stage' && showNotes && (
+        <aside className="deck-notes-drawer no-print" aria-label="Speaker notes">
+          <span className="slide-card-kicker">SPEAKER NOTES · SLIDE {activeSlide.number}</span>
+          <p>{activeSlide.speakerNote}</p>
+        </aside>
       )}
     </div>
   );
