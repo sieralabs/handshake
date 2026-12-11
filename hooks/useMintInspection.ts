@@ -74,7 +74,7 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
         },
         Genuine: {
           label: 'Genuine signal',
-          text: 'Token identity, CoinGecko market context, and Helius on-chain evidence align cleanly.'
+          text: 'Token identity, CoinGecko market context, and Solana on-chain evidence align cleanly.'
         },
         Caution: {
           label: 'Caution · active risk',

@@ -96,17 +96,21 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/coingecko-dark.png" alt="CoinGecko API" height={22} />
           </a>
-          <span className="footer-badge-pill">
+          <a href="https://solana.com" target="_blank" rel="noreferrer noopener" className="footer-badge-pill">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/solana-mark.png" alt="Solana" width={16} height={16} />
             <span>Built on Solana</span>
-          </span>
+          </a>
+          <a href="https://superteam.fun" target="_blank" rel="noreferrer noopener" className="footer-badge-pill">
+            <span className="superteam-badge-dot" aria-hidden="true" />
+            <span>Superteam × CoinGecko Track</span>
+          </a>
         </div>
 
         <div className="footer-bar">
           <div className="footer-left">
             <span>handshake © 2026 · siera labs.</span>
-            <span className="footer-built-accent">built on solana × coingecko × helius</span>
+            <span className="footer-built-accent">built on solana × coingecko × superteam</span>
           </div>
 
           <div className="footer-links">
@@ -148,7 +152,7 @@ export function TeamsAndFaqFooter({ onOpenHowItWorks }: TeamsAndFaqFooterProps) 
                 verification rules matrix
               </a>
               <a href="#surfaces" onClick={() => setMoreOpen(false)}>
-                coingecko × helius × solana
+                coingecko × solana × superteam
               </a>
               <a href="#faq" onClick={() => setMoreOpen(false)}>
                 common questions

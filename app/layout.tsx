@@ -26,7 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'handshake — Pre-Sign Solana Token Verification',
   description:
-    'Verify every Solana mint before you sign. Canonical token identity, CoinGecko market context, Helius authorities, and exact-byte SPL transfer guards.'
+    'Verify every Solana mint before you sign. Canonical token identity, CoinGecko market context, on-chain authorities, and exact-byte SPL transfer guards.'
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -146,13 +146,13 @@
   letter-spacing: 0.08em;
 }
 
-.helius-pill {
+.superteam-pill {
   padding: 3px 9px;
-  border: 1px solid var(--control-line);
+  border: 1px solid rgba(255, 150, 64, 0.4);
   border-radius: var(--r-pill);
-  background: var(--char-800);
-  color: var(--cream-300);
-  font: 500 10px var(--mono);
+  background: var(--ember-soft);
+  color: var(--ember-400);
+  font: 600 10px var(--mono);
 }
 
 .surface-card h3 {

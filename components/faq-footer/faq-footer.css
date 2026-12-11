@@ -143,6 +143,13 @@
   text-decoration: none;
 }
 
+.superteam-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ember-500);
+}
+
 .footer-bar {
   display: flex;
   flex-wrap: wrap;
@@ -275,7 +282,14 @@
     text-align: center;
   }
 
-  .footer-bar {
+  .superteam-badge-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ember-500);
+}
+
+.footer-bar {
     flex-direction: column;
     align-items: center;
   }
@@ -294,9 +308,7 @@
     height: var(--dock-h);
     padding: 0 8px env(safe-area-inset-bottom, 0);
     border-top: 1px solid var(--control-line);
-    background: rgba(23, 19, 16, 0.94);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: #14100d;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;

@@ -641,8 +641,18 @@
     padding: 20px 18px;
   }
 
+  .signal-top-row {
+    align-items: flex-start;
+  }
+
   .metric-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .data-attribution-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 }
 
