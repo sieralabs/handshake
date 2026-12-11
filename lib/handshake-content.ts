@@ -16,6 +16,249 @@ export const SEND_STAGE_COPY: Record<SendStage, string> = {
   confirming: 'Waiting for on-chain confirmation…'
 };
 
+export interface WatchlistToken {
+  mint: string;
+  symbol: string;
+  name: string;
+  badge: string;
+  category: 'genuine' | 'caution' | 'lookalike';
+  authorities: string;
+  verdictLabel: string;
+  expectedScore: number | null;
+  scoreNote: string;
+  trend: number[];
+  ruleSummary: string;
+}
+
+export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
+  {
+    mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263',
+    symbol: 'BONK',
+    name: 'Bonk',
+    badge: 'canonical',
+    category: 'genuine',
+    authorities: 'Mint & Freeze revoked',
+    verdictLabel: 'Genuine',
+    expectedScore: 100,
+    scoreNote: 'Full CoinGecko + Helius parity',
+    trend: [24, 26, 25, 29, 31, 30, 35, 38, 36, 41],
+    ruleSummary: 'Fixed supply, zero freeze control, canonical CoinGecko Solana match.'
+  },
+  {
+    mint: 'So11111111111111111111111111111111111111112',
+    symbol: 'wSOL',
+    name: 'Wrapped SOL',
+    badge: 'native wrap',
+    category: 'genuine',
+    authorities: 'System native mint',
+    verdictLabel: 'Genuine',
+    expectedScore: 100,
+    scoreNote: 'Canonical wrapped mint',
+    trend: [132, 134, 133, 136, 135, 138, 141, 140, 143, 145],
+    ruleSummary: 'Canonical So111…112 wrapped SOL mint used across SPL routers.'
+  },
+  {
+    mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+    symbol: 'JUP',
+    name: 'Jupiter',
+    badge: 'canonical',
+    category: 'genuine',
+    authorities: 'Mint & Freeze revoked',
+    verdictLabel: 'Genuine',
+    expectedScore: 100,
+    scoreNote: 'Revoked authorities',
+    trend: [42, 41, 44, 43, 47, 49, 48, 52, 51, 55],
+    ruleSummary: 'Cross-checked via CoinGecko contract lookup and Helius DAS metadata.'
+  },
+  {
+    mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+    symbol: 'USDC',
+    name: 'USD Coin',
+    badge: 'issuer guard',
+    category: 'caution',
+    authorities: 'Mint & Freeze active (-60)',
+    verdictLabel: 'Caution',
+    expectedScore: 40,
+    scoreNote: 'Issuer authority deduction',
+    trend: [100, 100, 100, 100, 100, 100, 100, 100, 100, 100],
+    ruleSummary: 'Authentic Circle issuer mint; active freeze/mint keys trigger explicit review.'
+  },
+  {
+    mint: 'GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr',
+    symbol: 'N0AF',
+    name: 'N0AF Lookalike',
+    badge: 'registry block',
+    category: 'lookalike',
+    authorities: 'Registry impersonation',
+    verdictLabel: 'Lookalike Risk',
+    expectedScore: 0,
+    scoreNote: 'Blocked without override',
+    trend: [44, 40, 38, 34, 31, 27, 25, 22, 19, 14],
+    ruleSummary: 'Flagged by Handshake lookalike registry impersonating a canonical mint.'
+  },
+  {
+    mint: '11111111111111111111111111111111',
+    symbol: 'UNV',
+    name: 'Test Unverified',
+    badge: 'fail-closed',
+    category: 'caution',
+    authorities: 'Missing market & metadata',
+    verdictLabel: 'Unknown',
+    expectedScore: null,
+    scoreNote: 'Never treated as verified',
+    trend: [30, 29, 30, 28, 29, 27, 28, 26, 26, 25],
+    ruleSummary: 'Incomplete provider evidence fails closed and prompts explicit review.'
+  }
+];
+
+export interface VerificationRuleRow {
+  signal: string;
+  condition: string;
+  impact: string;
+  guardAction: string;
+  statusTag: 'verified' | 'caution' | 'blocked';
+}
+
+export const VERIFICATION_RULES: readonly VerificationRuleRow[] = [
+  {
+    signal: 'Canonical & Revoked Authorities',
+    condition: 'mintAuthority === null && freezeAuthority === null across Helius DAS',
+    impact: '100 · Genuine',
+    guardAction: 'Clean pass — wallet signs immediately after byte verification',
+    statusTag: 'verified'
+  },
+  {
+    signal: 'Active Mint Authority',
+    condition: 'Issuer key can mint unbacked supply post-issuance',
+    impact: '-30 pts · Caution',
+    guardAction: 'Mandatory checkbox acknowledgement before Sign & Send',
+    statusTag: 'caution'
+  },
+  {
+    signal: 'Active Freeze Authority',
+    condition: 'Authority key can freeze recipient or holder token accounts',
+    impact: '-30 pts · Caution',
+    guardAction: 'Mandatory checkbox acknowledgement before Sign & Send',
+    statusTag: 'caution'
+  },
+  {
+    signal: 'Lookalike Impersonation Registry',
+    condition: 'Matches known spoofed mint in Handshake LookalikeRegistry',
+    impact: 'LookalikeRisk · Critical',
+    guardAction: 'Explicit lookalike risk lock; requires conscious manual override',
+    statusTag: 'blocked'
+  },
+  {
+    signal: 'Token-2022 Dangerous Extensions',
+    condition: 'Live RPC read detects permanentDelegate or scaledUiAmountConfig',
+    impact: 'Fail-Closed Gate / Refusal',
+    guardAction: 'Refuses scaled UI amounts; gates permanentDelegate pre-signature',
+    statusTag: 'blocked'
+  },
+  {
+    signal: 'Byte-Exact Message Verification',
+    condition: 'verifyPreparedTransactionMessage matches compiled SPL transfer bytes',
+    impact: 'Pre-Sign Integrity',
+    guardAction: 'Aborts wallet signature prompt on any single-byte mismatch',
+    statusTag: 'verified'
+  }
+];
+
+export interface EcosystemSurface {
+  step: string;
+  title: string;
+  subtitle: string;
+  endpoints: readonly string[];
+  detail: string;
+  badge: string;
+}
+
+export const ECOSYSTEM_SURFACES: readonly EcosystemSurface[] = [
+  {
+    step: '01 · MARKET & HOLDERS',
+    title: 'CoinGecko Solana Data Layer',
+    subtitle: 'Price, 7-day trend, market cap, volume & holder fallback',
+    endpoints: [
+      'GET /coins/solana/contract/{mint}',
+      'GET /coins/solana/contract/{mint}/market_chart',
+      'GET /onchain/networks/solana/tokens/{mint}/info'
+    ],
+    detail:
+      'Supplies live market credibility, 7-day price geometry, canonical symbol identity, and on-chain top-10 concentration when RPC limits occur.',
+    badge: 'coingecko-api'
+  },
+  {
+    step: '02 · ON-CHAIN EVIDENCE',
+    title: 'Helius DAS & Mainnet Verifier',
+    subtitle: 'Mint/freeze authority extraction & billing settlement',
+    endpoints: ['RPC getAsset(id: mint)', 'RPC getTokenLargestAccounts', 'RPC getTransaction (USDC settle)'],
+    detail:
+      'Queries real Solana mint & freeze authorities, decimals, supply, top-10 concentration, and verifies Mainnet USDC checkout signatures.',
+    badge: 'helius-rpc'
+  },
+  {
+    step: '03 · EXECUTION GUARDRAIL',
+    title: 'Wallet Standard & Token-2022 Guard',
+    subtitle: 'Zero-custody transfer builder & Ed25519 SIWS API auth',
+    endpoints: [
+      'verifyPreparedTransactionMessage()',
+      'POST /api/auth/verify (Ed25519 SIWS)',
+      'GET /api/signal/:mint (x-api-key metered)'
+    ],
+    detail:
+      'Validates Token-2022 permanentDelegate and scaled UI extensions live before wallet signing, plus cryptographic wallet sessions on /dashboard.',
+    badge: 'solana-tx-guard'
+  }
+];
+
+export interface RevenueStream {
+  stream: string;
+  model: string;
+  title: string;
+  summary: string;
+  points: readonly string[];
+  buyer: string;
+}
+
+export const REVENUE_STREAMS: readonly RevenueStream[] = [
+  {
+    stream: 'STREAM 01',
+    model: 'Metered API',
+    title: 'Developer & Bot Risk Screening',
+    summary: 'Wallets, bots, and merchant backends query GET /api/signal/:mint as a deterministic pre-flight check.',
+    points: [
+      'Free Explorer tier (30 req/min) instant self-serve in Console',
+      'Pro 14-day trial -> $49/mo · 300 req/min · 100k lookups',
+      'Per-key SHA-256 metering with SQLite monthly quota accounting'
+    ],
+    buyer: 'Trading bots, Telegram terminals & commerce APIs'
+  },
+  {
+    stream: 'STREAM 02',
+    model: 'B2B Pre-Sign Guard',
+    title: 'Wallet & Checkout Safety Rail',
+    summary: 'Embed authority penalties, Token-2022 extension locks, and byte-exact transfer confirmation natively.',
+    points: [
+      'Blocks unverified scaledUiAmountConfig transfers by default',
+      'Requires explicit risk confirmation for active Mint/Freeze keys',
+      'Deterministic 5-state verdict engine safe for UI automation'
+    ],
+    buyer: 'Solana consumer wallets, dApps & payout rails'
+  },
+  {
+    stream: 'STREAM 03',
+    model: 'On-Chain Billing & Registry',
+    title: 'Institutional Lookalike Protection',
+    summary: 'High-volume API capacity paired with custom lookalike impersonation entries settled directly in Mainnet USDC.',
+    points: [
+      'Institutional tier · $499/mo · 1,500 req/min · 2M lookups',
+      'Passwordless Ed25519 Sign-In With Solana wallet authentication',
+      'Direct SPL Mainnet USDC checkout with on-chain memo verification'
+    ],
+    buyer: 'Custodians, payment processors & institutional desks'
+  }
+];
+
 export interface PricingTier {
   name: string;
   price: string;
@@ -71,24 +314,28 @@ export const PRICING: readonly PricingTier[] = [
 
 export const FAQS = [
   {
-    q: 'What does Handshake verify?',
-    a: 'Handshake compares a canonical Solana mint address across CoinGecko token/market data and Helius on-chain asset & authority checks before you sign.'
+    q: 'What does Handshake verify before I sign?',
+    a: 'Handshake resolves the canonical Solana mint address, checks it against our known-lookalike registry, cross-checks CoinGecko market data and top holders, and verifies Helius on-chain mint/freeze authorities plus Token-2022 dangerous extensions.'
   },
   {
     q: 'Does Handshake create or sign a transaction?',
-    a: 'Inspection is read-only. In Send mode Handshake builds an SPL transfer to the exact recipient you typed, and only your wallet can sign it; Handshake never holds keys. Caution or Unknown results require an explicit confirmation before the wallet is asked to sign. In Receive mode it formats a standard Solana Pay URI.'
+    a: 'Inspection is read-only. In Send mode Handshake builds an SPL transfer to the exact recipient you typed, compares every compiled message byte, and lets only your wallet sign it; Handshake never holds keys. Caution or Unknown results require an explicit confirmation before signing. In Receive mode it formats a standard Solana Pay URI.'
   },
   {
-    q: 'How are CoinGecko and Helius used?',
-    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, 7-day price history, and on-chain holder distribution. Helius provides on-chain mint/freeze authority status, supply, decimals, and largest-account concentration. When neither returns holder data, the card says so.'
+    q: 'How are CoinGecko API and Helius used?',
+    a: 'CoinGecko provides live USD price, 24h change, market cap, volume, 7-day price history, and on-chain holder distribution fallback. Helius provides on-chain mint/freeze authority status, supply, decimals, and largest-account concentration. When neither returns holder data, the card states so explicitly.'
+  },
+  {
+    q: 'Why does genuine USDC show Caution · 40?',
+    a: 'Even authentic tokens with legitimate centrally controlled authorities (like Circle USDC mint and freeze keys) incur -30 pts each because an issuer key retains freeze or mint power. Caution flags real authority capabilities accurately rather than guessing intent.'
+  },
+  {
+    q: 'How do Developer Console login and USDC billing work?',
+    a: 'The Developer Console (/dashboard) authenticates purely via cryptographic Ed25519 Sign-In With Solana messages — no passwords or email. You can generate Explorer or 14-day Pro Trial API keys immediately, and upgrade to Pro ($49) or Institutional ($499) via verified Mainnet SPL USDC settlement.'
   },
   {
     q: 'What does Unknown mean?',
-    a: 'The available evidence was incomplete or a provider could not verify the mint. Unknown is never an approval to proceed.'
-  },
-  {
-    q: 'Can wallets and teams integrate Handshake?',
-    a: 'Yes. Wallets, merchants, and token communities can issue keys in the Developer Console or reach us at hello@sieralabs.com and GitHub.'
+    a: 'The available evidence was incomplete or a provider could not verify the mint. Handshake fails closed: Unknown is never an approval to proceed without explicit acknowledgment.'
   }
 ] as const;
 

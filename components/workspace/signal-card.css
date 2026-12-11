@@ -2,9 +2,10 @@
   display: flex;
   flex-direction: column;
   padding: 26px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--card);
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-card);
+  background: var(--char-850);
+  box-shadow: var(--shadow-soft);
 }
 
 @media (min-width: 961px) {
@@ -53,15 +54,15 @@
 }
 
 .result-card.result-genuine {
-  border-color: rgba(94, 234, 212, 0.36);
+  border-color: rgba(143, 191, 143, 0.36);
 }
 
 .result-card.result-risk {
-  border-color: rgba(251, 113, 133, 0.4);
+  border-color: rgba(217, 122, 108, 0.4);
 }
 
 .result-card.result-caution {
-  border-color: rgba(245, 185, 99, 0.4);
+  border-color: rgba(255, 179, 102, 0.4);
 }
 
 .signal-top-row {
@@ -86,7 +87,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(94, 234, 212, 0.3);
+  border: 1px solid rgba(143, 191, 143, 0.3);
   background: var(--green-soft);
   display: grid;
   place-items: center;
@@ -190,17 +191,17 @@
 
 .result-genuine .signal-verdict-banner {
   background: var(--green-soft);
-  border-color: rgba(94, 234, 212, 0.32);
+  border-color: rgba(143, 191, 143, 0.32);
 }
 
 .result-risk .signal-verdict-banner {
   background: var(--red-bg);
-  border-color: rgba(251, 113, 133, 0.34);
+  border-color: rgba(217, 122, 108, 0.34);
 }
 
 .result-caution .signal-verdict-banner {
   background: var(--amber-bg);
-  border-color: rgba(245, 185, 99, 0.34);
+  border-color: rgba(255, 179, 102, 0.34);
 }
 
 .verdict-icon {
@@ -219,17 +220,17 @@
 
 .result-genuine .verdict-icon {
   color: var(--green);
-  border-color: rgba(94, 234, 212, 0.45);
+  border-color: rgba(143, 191, 143, 0.45);
 }
 
 .result-risk .verdict-icon {
   color: var(--red);
-  border-color: rgba(251, 113, 133, 0.45);
+  border-color: rgba(217, 122, 108, 0.45);
 }
 
 .result-caution .verdict-icon {
   color: var(--amber);
-  border-color: rgba(245, 185, 99, 0.45);
+  border-color: rgba(255, 179, 102, 0.45);
 }
 
 .signal-verdict-banner strong {
@@ -346,7 +347,7 @@
   margin-top: 8px;
   height: 5px;
   border-radius: 999px;
-  background: rgba(243, 245, 248, 0.1);
+  background: rgba(247, 241, 232, 0.1);
   overflow: hidden;
 }
 
@@ -458,7 +459,7 @@
   padding: 6px 11px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: rgba(243, 245, 248, 0.04);
+  background: rgba(247, 241, 232, 0.04);
   color: var(--ink-2);
   text-decoration: none;
   font: 500 11px var(--mono);
@@ -467,7 +468,7 @@
 
 .card-actions button:hover,
 .card-actions a:hover {
-  border-color: rgba(94, 234, 212, 0.45);
+  border-color: rgba(143, 191, 143, 0.45);
   background: var(--green-soft);
   color: var(--green);
 }
@@ -560,7 +561,7 @@
 .spinner {
   width: 18px;
   height: 18px;
-  border: 2px solid rgba(94, 234, 212, 0.2);
+  border: 2px solid rgba(143, 191, 143, 0.2);
   border-top-color: var(--green);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -576,7 +577,7 @@
   margin: 12px 0 0;
   padding: 9px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(94, 234, 212, 0.35);
+  border: 1px solid rgba(143, 191, 143, 0.35);
   background: var(--green-soft);
   color: var(--green);
   font-size: 12px;
@@ -588,14 +589,50 @@
   font-size: 11px !important;
 }
 
+.data-attribution-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-hair);
+  border-radius: 12px;
+  background: var(--char-900);
+}
+
+.data-attribution-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.data-attribution-marks img {
+  display: block;
+}
+
+.attr-sep {
+  color: var(--ember-500);
+  font: 600 11px var(--mono);
+}
+
+.solana-inline-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--cream-300);
+  font: 500 11px var(--mono);
+}
+
 .data-attribution {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: 11px;
   color: var(--muted);
 }
 
 .data-attribution a {
-  color: var(--ink-2);
+  color: var(--cream-50);
   text-decoration: underline;
 }
 
