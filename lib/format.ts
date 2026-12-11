@@ -40,6 +40,14 @@ export function formatUsd(value: number | undefined): string {
   return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+export function formatSupply(value: number | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return new Intl.NumberFormat('en-US', {
+    notation: value >= 10_000 ? 'compact' : 'standard',
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
 export async function copyTextSafe(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {

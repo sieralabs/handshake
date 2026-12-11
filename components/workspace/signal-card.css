@@ -613,6 +613,13 @@
   font-size: 11px !important;
 }
 
+.holders-source-note {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font: 500 10px var(--mono);
+}
+
 .data-attribution-strip {
   display: flex;
   flex-wrap: wrap;
