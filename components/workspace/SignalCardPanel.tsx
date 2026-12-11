@@ -100,19 +100,30 @@ export function SignalCardPanel({
 
   const activeMintAuth = Boolean(result?.onChain?.mintAuthority);
   const activeFreezeAuth = Boolean(result?.onChain?.freezeAuthority);
+  const bothRevoked = result?.onChain?.mintAuthority === null && result?.onChain?.freezeAuthority === null;
+  const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
+  const hasUnknownPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN'));
   const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
   const verdictScoreNote =
     state === 'genuine'
-      ? `Score ${scoreValue ?? 100} = +40 Market +40 RPC +20 ID (60/60 authority pts · revoked)`
+      ? bothRevoked
+        ? `Score ${scoreValue ?? 100} = +40 Market +40 RPC +20 ID (60/60 authority pts · revoked)`
+        : null
       : state === 'risk'
         ? `Override: KNOWN_LOOKALIKE · Raw RPC score (${scoreValue ?? '—'}) cannot clear a copycat block`
         : state === 'caution' && activeMintAuth && activeFreezeAuth
-          ? `Score ${scoreValue ?? 40} = 100 evidence −30 Mint −30 Freeze (Authority pts: 0/60)`
+          ? 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
           : state === 'caution' && (activeMintAuth || activeFreezeAuth)
-            ? `Authority penalty (−30 pts) applied · Explicit confirmation required`
-            : state === 'caution' && hasSymbolMismatch
-              ? `Symbol divergence (−25 pts) · Authority checks passed`
-              : null;
+            ? 'Authority penalty (−30 pts) applied · Explicit confirmation required'
+            : state === 'caution' && hasPermDelegate
+              ? 'Extension override: Token-2022 permanentDelegate detected · Confirmation required'
+              : state === 'caution' && hasUnknownPermDelegate
+                ? 'Extension override: Token-2022 permanentDelegate status unconfirmed'
+                : state === 'caution' && hasSymbolMismatch
+                  ? bothRevoked
+                    ? 'Symbol divergence (−25 pts) · Mint & freeze revoked'
+                    : 'Symbol divergence (−25 pts) applied'
+                  : null;
 
   return (
     <div id="lanes" className={`result-card result-${state}`} aria-live="polite">

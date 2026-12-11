@@ -70,11 +70,13 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
   const statusCopy = useMemo(() => {
     const activeMint = Boolean(result?.onChain?.mintAuthority);
     const activeFreeze = Boolean(result?.onChain?.freezeAuthority);
+    const revokedMint = result?.onChain?.mintAuthority === null;
+    const revokedFreeze = result?.onChain?.freezeAuthority === null;
+    const bothRevoked = revokedMint && revokedFreeze;
     const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
-    const hasPermDelegate = Boolean(
-      result?.checks?.some(
-        (c) => c.code === 'PERMANENT_DELEGATE_ACTIVE' || c.code === 'PERMANENT_DELEGATE_UNCONFIRMED'
-      )
+    const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
+    const hasUnknownPermDelegate = Boolean(
+      result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN')
     );
 
     const cautionText =
@@ -85,10 +87,12 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
           : activeFreeze
             ? 'Active freeze authority (-30 pts) — issuer key can freeze holder accounts before or after delivery.'
             : hasPermDelegate
-              ? 'Token-2022 permanent delegate capability detected — delegated authority can transfer or burn holder tokens.'
-              : hasSymbolMismatch
-                ? 'On-chain and CoinGecko ticker symbols diverge (-25 pts); verify canonical wrapped/SOL parity before signing.'
-                : 'The mint identity may be valid, but the returned evidence includes active authority or coverage flags.';
+              ? 'Token-2022 permanent delegate detected — a delegated authority can transfer or burn holder tokens.'
+              : hasUnknownPermDelegate
+                ? 'Token-2022 permanent delegate status could not be confirmed from the fetched mint extensions.'
+                : hasSymbolMismatch
+                  ? 'On-chain and CoinGecko ticker symbols diverge (-25 pts); verify canonical wrapped/SOL parity before signing.'
+                  : 'The mint identity may be valid, but the returned evidence includes active authority or coverage flags.';
 
     return {
       NotConfigured: {
@@ -97,7 +101,9 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
       },
       Genuine: {
         label: 'Genuine signal',
-        text: 'Mint & freeze authorities are revoked (60/60 authority pts); CoinGecko market context and Solana RPC evidence align cleanly.'
+        text: bothRevoked
+          ? 'Mint & freeze authorities are revoked (60/60 authority pts); CoinGecko market context and Solana RPC evidence align cleanly.'
+          : 'CoinGecko market context and Solana RPC evidence align cleanly; no active mint or freeze authority was reported.'
       },
       Caution: {
         label: 'Caution · active risk',

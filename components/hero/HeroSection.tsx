@@ -73,7 +73,7 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
               value={quickMint}
               onChange={(e) => setQuickMint(e.target.value)}
               placeholder="Paste Solana mint address (or leave blank for BONK)…"
-              aria-label="Quick inspect Solana mint address"
+              aria-label="Fast mint lookup"
             />
             <button type="submit" className="ember-btn">
               Inspect Live <span aria-hidden="true">→</span>
