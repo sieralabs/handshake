@@ -12,6 +12,7 @@ Keep the application outside the web server's document root. Releases are immuta
   releases/0002-<revision>/
   current -> releases/0002-<revision>
   shared/.env
+  shared/handshake.sqlite
 ```
 
 Install Node.js LTS from the distribution's supported source. Keep the Node major version aligned with `.nvmrc` or CI. Open only SSH and reverse-proxy ports in the VPS firewall.
@@ -105,6 +106,7 @@ git -C "$release" checkout --detach "$revision"
 expected="$(git -C "$release" rev-parse "$revision^{commit}")"
 actual="$(git -C "$release" rev-parse HEAD)"
 test "$actual" = "$expected"
+mkdir -p /srv/handshake/shared
 ln -sfnT /srv/handshake/shared/.env "$release/.env"
 cd "$release"
 npm ci
@@ -147,6 +149,17 @@ elif plan == "pro":
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
+import os
+db_path = values.get("HANDSHAKE_DB_PATH", "")
+if not db_path or not os.path.isabs(db_path):
+    raise SystemExit("HANDSHAKE_DB_PATH must be a non-empty absolute path under /srv/handshake/shared")
+db_real = os.path.realpath(db_path)
+rel_real = os.path.realpath(os.getcwd())
+if db_real == rel_real or db_real.startswith(rel_real + os.sep):
+    raise SystemExit("HANDSHAKE_DB_PATH must point outside the immutable release directory")
+db_parent = os.path.dirname(db_real)
+if not os.path.isdir(db_parent) or not os.access(db_parent, os.W_OK):
+    raise SystemExit(f"Database parent directory {db_parent} must exist and be writable")
 PY
 
 # Switch only after every check passes; -T prevents accidental directory nesting.
@@ -155,7 +168,7 @@ sudo systemctl restart handshake
 sudo systemctl --no-pager --full status handshake
 ```
 
-Keep the previous release available until the new process passes its health check. Verify the public HTTPS URL and service journal before removing an old release. Do not put secrets in the repository or print `/srv/handshake/shared/.env` in logs.
+Keep the previous release available until the new process passes its health check. If migrating an existing release-local `.data/handshake.sqlite`, back it up into `/srv/handshake/shared/handshake.sqlite` (`sqlite3 "$migration/.data/handshake.sqlite" ".backup '/srv/handshake/shared/handshake.sqlite'"`) while `handshake` is stopped and verify `chmod 600 /srv/handshake/shared/handshake.sqlite` before restarting. Verify the public HTTPS URL and service journal before removing an old release. Do not put secrets in the repository or print `/srv/handshake/shared/.env` in logs.
 
 ## Environment and CoinGecko plans
 
@@ -168,6 +181,7 @@ COINGECKO_API_KEY=<set-secret>
 HELIUS_BASE_URL=https://api-mainnet.helius-rpc.com
 HELIUS_API_KEY=<set-secret>
 API_TIMEOUT_MS=8000
+HANDSHAKE_DB_PATH=/srv/handshake/shared/handshake.sqlite
 PORT=3000
 ```
 
@@ -294,6 +308,17 @@ elif plan == "pro":
         raise SystemExit("Pro plan requires the pro CoinGecko base URL")
 else:
     raise SystemExit("Invalid CoinGecko plan/base URL")
+import os
+db_path = values.get("HANDSHAKE_DB_PATH", "")
+if not db_path or not os.path.isabs(db_path):
+    raise SystemExit("HANDSHAKE_DB_PATH must be a non-empty absolute path under /srv/handshake/shared")
+db_real = os.path.realpath(db_path)
+rel_real = os.path.realpath(os.getcwd())
+if db_real == rel_real or db_real.startswith(rel_real + os.sep):
+    raise SystemExit("HANDSHAKE_DB_PATH must point outside the immutable release directory")
+db_parent = os.path.dirname(db_real)
+if not os.path.isdir(db_parent) or not os.access(db_parent, os.W_OK):
+    raise SystemExit(f"Database parent directory {db_parent} must exist and be writable")
 PY
 
 mv "$staging" "$prepared"
