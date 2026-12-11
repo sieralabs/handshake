@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Connection, PublicKey } from '@solana/web3.js';
 import type { WalletSelection } from '../lib/solana/wallet';
 import {
@@ -24,45 +24,19 @@ import {
 import type { TokenVerificationResult, VerificationStatus } from '../lib/handshake-service';
 import { PENDING_SEND_STORAGE_KEY, SELECTED_RPC_PERMANENT_DELEGATE_WARNING } from '../lib/handshake-content';
 
-const SEND_LOCK_STORAGE_KEY = 'handshake.send.lock.v1';
-const SEND_LOCK_TTL_MS = 90_000;
-
-interface SendLockRecord {
-  id: string;
-  expiresAt: number;
-}
-
-function readSendLock(now = Date.now()): SendLockRecord | null {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(SEND_LOCK_STORAGE_KEY) ?? 'null') as SendLockRecord | null;
-    if (!parsed || typeof parsed.id !== 'string' || typeof parsed.expiresAt !== 'number') return null;
-    return parsed.expiresAt > now ? parsed : null;
-  } catch {
-    return null;
+async function runWithCrossTabSendLock(task: () => Promise<void>, onContended: () => void): Promise<void> {
+  const lockManager = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (lockManager?.request) {
+    await lockManager.request('handshake.spl.send.v1', { ifAvailable: true }, async (lock) => {
+      if (!lock) {
+        onContended();
+        return;
+      }
+      await task();
+    });
+    return;
   }
-}
-
-function tryAcquireSendLock(): string | null {
-  const now = Date.now();
-  const existing = readSendLock(now);
-  if (existing) return null;
-  const id = `${now}-${Math.random().toString(36).slice(2, 10)}`;
-  try {
-    window.localStorage.setItem(SEND_LOCK_STORAGE_KEY, JSON.stringify({ id, expiresAt: now + SEND_LOCK_TTL_MS }));
-    const confirm = readSendLock(Date.now());
-    return confirm?.id === id ? id : null;
-  } catch {
-    return id;
-  }
-}
-
-function releaseSendLock(lockId: string): void {
-  try {
-    const current = JSON.parse(window.localStorage.getItem(SEND_LOCK_STORAGE_KEY) ?? 'null') as SendLockRecord | null;
-    if (current?.id === lockId) window.localStorage.removeItem(SEND_LOCK_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors.
-  }
+  await task();
 }
 
 function readPendingSend(): PendingSend | null {
@@ -108,6 +82,7 @@ export function useSplSend({
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
   const [pendingNote, setPendingNote] = useState<string | null>(null);
   const [checkingPending, setCheckingPending] = useState(false);
+  const sendingRef = useRef(false);
 
   function resetSend() {
     setRiskAckKey(null);
@@ -214,67 +189,78 @@ export function useSplSend({
   const sending = sendStage !== null;
 
   async function send() {
-    if (!wallet || sendBlockers.length > 0 || sending) return;
-    const stored = readPendingSend();
-    if (stored) {
-      setPendingSend(stored);
-      return;
-    }
-    const lockId = tryAcquireSendLock();
-    if (!lockId) {
-      setSendError('Another transfer is currently in progress in another tab. Wait for it to finish before sending again.');
-      return;
-    }
-    setSendError(null);
-    setReceipt(null);
-    setPendingNote(null);
-    setSendStage('preparing');
+    if (!wallet || sendBlockers.length > 0 || sending || sendingRef.current) return;
+    sendingRef.current = true;
     try {
-      const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
-      try {
-        const selectedMint = await fetchMintInfo(connection, new PublicKey(mint.trim()));
-        if (selectedMint.permanentDelegate && !selectedRpcRiskAck) {
-          setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
-          setSendStage(null);
-          return;
+      await runWithCrossTabSendLock(
+        async () => {
+          const stored = readPendingSend();
+          if (stored) {
+            setPendingSend(stored);
+            return;
+          }
+          setSendError(null);
+          setReceipt(null);
+          setPendingNote(null);
+          setSendStage('preparing');
+          try {
+            const connection = new Connection(rpcUrlFor(cluster), 'confirmed');
+            try {
+              const selectedMint = await fetchMintInfo(connection, new PublicKey(mint.trim()));
+              if (selectedMint.permanentDelegate && !selectedRpcRiskAck) {
+                setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
+                setSendStage(null);
+                return;
+              }
+            } catch (error) {
+              setSendStage(null);
+              setSendError(
+                error instanceof Error ? error.message : 'The selected network could not verify this mint. Nothing was sent.'
+              );
+              return;
+            }
+            const latestPending = readPendingSend();
+            if (latestPending) {
+              setPendingSend(latestPending);
+              setSendStage(null);
+              return;
+            }
+            const next = await executeSplSend({
+              connection,
+              selection: wallet,
+              cluster,
+              recipient: recipientTrimmed,
+              mint: mint.trim(),
+              amount: normalizedAmount,
+              riskAcknowledged: selectedRpcWarning !== null && selectedRpcRiskAck,
+              onStage: setSendStage,
+              onPending: storePendingSend
+            });
+            setReceipt(next);
+          } catch (error) {
+            if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
+            if (error instanceof SendFlowError && error.code === 'permanent_delegate_risk') {
+              setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
+              setSelectedRpcRiskAckKey(null);
+            } else {
+              setSendError(
+                error instanceof SendFlowError
+                  ? error.message
+                  : 'The transfer could not be completed. No funds moved unless a signature is shown.'
+              );
+            }
+          } finally {
+            setSendStage(null);
+          }
+        },
+        () => {
+          setSendError(
+            'Another transfer is currently in progress in another tab. Wait for it to finish before sending again.'
+          );
         }
-      } catch (error) {
-        setSendStage(null);
-        setSendError(error instanceof Error ? error.message : 'The selected network could not verify this mint. Nothing was sent.');
-        return;
-      }
-      if (readPendingSend()) {
-        setPendingSend(readPendingSend());
-        setSendStage(null);
-        return;
-      }
-      const next = await executeSplSend({
-        connection,
-        selection: wallet,
-        cluster,
-        recipient: recipientTrimmed,
-        mint: mint.trim(),
-        amount: normalizedAmount,
-        riskAcknowledged: selectedRpcWarning !== null && selectedRpcRiskAck,
-        onStage: setSendStage,
-        onPending: storePendingSend
-      });
-      setReceipt(next);
-    } catch (error) {
-      if (error instanceof SendFlowError && error.pending) storePendingSend(error.pending);
-      if (error instanceof SendFlowError && error.code === 'permanent_delegate_risk') {
-        setSelectedRpcWarning(SELECTED_RPC_PERMANENT_DELEGATE_WARNING);
-        setSelectedRpcRiskAckKey(null);
-      } else {
-        setSendError(
-          error instanceof SendFlowError
-            ? error.message
-            : 'The transfer could not be completed. No funds moved unless a signature is shown.'
-        );
-      }
+      );
     } finally {
-      releaseSendLock(lockId);
-      setSendStage(null);
+      sendingRef.current = false;
     }
   }
 
