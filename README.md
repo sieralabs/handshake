@@ -31,7 +31,7 @@ Solana transfers are fast and irreversible enough that a mistaken copy-paste can
 - Exact lookalike registry matching. The **Demo: known lookalike** preset loads the documented public lookalike mint `GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr` (an impersonation of `noafKhcTKGZdBFsbWNp77Wtvr9LKkJnJddBmuurH7MT`, see [`docs/lookalike-registry-sources.md`](docs/lookalike-registry-sources.md)); it is a labelled demo path, not a recommendation.
 - Safe SPL send (`lib/solana/send-flow.ts`), described below.
 - `GET /api/health`, a provider-independent liveness probe returning `{status, service, version, timestamp}`.
-- Pricing section with Explorer, Pro, and Institutional tiers.
+- Separate [`/dashboard` Developer Console](/dashboard) with off-chain Ed25519 Sign-In With Solana (Solflare / Phantom), self-serve Explorer ($0) & one-time 14-day Pro trial API keys, per-wallet RPM & monthly quota telemetry, and live Mainnet USDC billing.
 
 ### Safe send flow
 
@@ -60,7 +60,7 @@ Captured from a local production build (`npm run build && npm run start`) of thi
 | Pro | $49 per month, billed monthly | Dedicated API key, 300 requests per minute, 100,000 lookups per month, email support. |
 | Institutional | $499 per month, billed monthly | 1,500 requests per minute, 2,000,000 lookups per month, custom lookalike registry entries, priority support. |
 
-Only the Explorer tier is implemented in this repository (including the per-client rate limit). Paid tiers are early access, invoiced directly; API keys, usage metering, and billing are not implemented. No customer count, revenue, or production SLA is claimed.
+All pricing tiers are backed by the Developer Console (`/dashboard`), SQLite keystore (`server/lib/billing/keystore.ts`), per-wallet RPM and monthly request metering, and Solana Mainnet USDC transfer verification (`server/lib/billing/usdc-verify.ts`). Explorer (`$0`) and a one-time 14-day Pro Trial activate immediately after wallet sign-in; paid Pro (`49 USDC`) and Institutional (`499 USDC`) checkouts settle on-chain with memo-bound USDC transfers.
 
 ## Short submission answers
 
@@ -111,7 +111,11 @@ For a production-shaped local check, run the commands above before `npm run star
 | `HELIUS_BASE_URL` | No | Helius base URL; defaults to the mainnet API base in code. |
 | `API_TIMEOUT_MS` | No | Upstream request timeout in milliseconds. |
 | `API_MAX_LIMIT` | No | Deployment/configuration reference for maximum API page size. |
-| `SIGNAL_RATE_LIMIT_PER_MINUTE` | No | Maximum signal lookups per client per minute; defaults to 30. |
+| `SIGNAL_RATE_LIMIT_PER_MINUTE` | No | Maximum anonymous signal lookups per IP per minute; defaults to 30. |
+| `HANDSHAKE_DB_PATH` | Yes in prod | Absolute path to persistent SQLite file outside release directories (e.g. `/srv/handshake/shared/handshake.sqlite`). |
+| `HANDSHAKE_SIWS_DOMAIN` | No | Domain bound into Sign-In With Solana messages; defaults to `handshake.sieralabs.com`. |
+| `HANDSHAKE_TREASURY` | No | Solana Mainnet treasury owner address receiving USDC upgrades (supports PDAs). |
+| `SOLANA_MAINNET_RPC_URL` | No | Server-side Solana Mainnet RPC URL used to verify USDC billing transfers. |
 | `PORT` | No | Production HTTP port; defaults to the framework standard. |
 
 | `NEXT_PUBLIC_SOLANA_DEVNET_RPC_URL` | No | Browser RPC for devnet sends; defaults to `https://api.devnet.solana.com`. Public: never include an API key. |

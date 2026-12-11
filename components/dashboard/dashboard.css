@@ -288,14 +288,26 @@
 }
 
 .dash-checkout-meta,
-.dash-checkout-stage {
+.dash-checkout-stage,
+.dash-checkout-expired,
+.dash-upgrade-note {
   margin: 4px 0 0;
   color: var(--muted);
   font: 500 11px var(--mono);
 }
 
+.dash-checkout-expired {
+  color: #a6342a;
+}
+
+.dash-pending-card {
+  border-color: #d39b38;
+  background: #fffaf0;
+}
+
 .dash-checkout-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   flex: none;
 }

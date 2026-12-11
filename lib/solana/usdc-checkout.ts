@@ -39,14 +39,31 @@ function encodeBase58(bytes: Uint8Array): string {
   return out;
 }
 
+export interface PendingUsdcCheckout {
+  intentId: string;
+  tier: 'pro' | 'institutional';
+  priceUsdc: number;
+  signature: string;
+  intentExpiresAtMs: number;
+  savedAtMs: number;
+}
+
 export async function executeUsdcCheckoutTransfer(params: {
   selection: WalletSelection;
   usdcMint: string;
   treasury: string;
   amountAtomic: number;
   memo: string;
+  intentId?: string;
+  tier?: 'pro' | 'institutional';
+  priceUsdc?: number;
+  expiresAtMs?: number;
+  onSignedPending?: (pending: PendingUsdcCheckout) => void;
   onStage?: (stage: string) => void;
 }): Promise<string> {
+  if (params.expiresAtMs && Date.now() >= params.expiresAtMs) {
+    throw new Error('Checkout session expired. Create a fresh checkout before paying.');
+  }
   const connection = new Connection(rpcUrlFor('mainnet-beta'), 'confirmed');
   const sender = new PublicKey(params.selection.account.address);
   const mint = new PublicKey(params.usdcMint);
@@ -115,6 +132,21 @@ export async function executeUsdcCheckoutTransfer(params: {
     throw new Error('Signed transaction is missing the wallet signature.');
   }
   const signature = encodeBase58(sigBytes);
+
+  if (params.expiresAtMs && Date.now() >= params.expiresAtMs) {
+    throw new Error('Checkout session expired before broadcast. Create a new checkout without repeating payment.');
+  }
+
+  if (params.intentId && params.tier && params.priceUsdc !== undefined && params.expiresAtMs) {
+    params.onSignedPending?.({
+      intentId: params.intentId,
+      tier: params.tier,
+      priceUsdc: params.priceUsdc,
+      signature,
+      intentExpiresAtMs: params.expiresAtMs,
+      savedAtMs: Date.now()
+    });
+  }
 
   params.onStage?.('Submitting Mainnet USDC payment…');
   await connection.sendRawTransaction(output.signedTransaction, {

@@ -1,13 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import './dashboard.css';
 import { copyTextSafe, formatTime, shorten } from '../../lib/format';
-import { connectWallet, walletAddress, type WalletSelection } from '../../lib/solana/wallet';
+import { connectWallet, discoverWallets, walletAddress, type WalletSelection } from '../../lib/solana/wallet';
 import { signWalletMessage } from '../../lib/solana/sign-message';
-import { executeUsdcCheckoutTransfer } from '../../lib/solana/usdc-checkout';
+import { executeUsdcCheckoutTransfer, type PendingUsdcCheckout } from '../../lib/solana/usdc-checkout';
 
 type TierId = 'explorer' | 'pro_trial' | 'pro' | 'institutional';
 
@@ -27,6 +27,7 @@ interface KeySummary {
 interface OverviewPayload {
   entitlement: { tier: TierId; expiresAt: string | null; trialUsed: boolean };
   monthKey: string;
+  walletMonthUsage?: number;
   keys: KeySummary[];
 }
 
@@ -39,6 +40,44 @@ interface BillingIntentState {
   treasury: string;
   memo: string;
   expiresAt: string;
+}
+
+interface StoredPendingCheckout extends PendingUsdcCheckout {
+  wallet: string;
+}
+
+const PENDING_CHECKOUT_STORAGE_KEY = 'handshake.pending.checkout.v1';
+
+function readPendingCheckoutForWallet(wallet: string): StoredPendingCheckout | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_CHECKOUT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredPendingCheckout>;
+    if (
+      parsed &&
+      parsed.wallet === wallet &&
+      typeof parsed.intentId === 'string' &&
+      typeof parsed.signature === 'string' &&
+      (parsed.tier === 'pro' || parsed.tier === 'institutional') &&
+      typeof parsed.priceUsdc === 'number'
+    ) {
+      return parsed as StoredPendingCheckout;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingCheckout(pending: StoredPendingCheckout | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!pending) window.localStorage.removeItem(PENDING_CHECKOUT_STORAGE_KEY);
+    else window.localStorage.setItem(PENDING_CHECKOUT_STORAGE_KEY, JSON.stringify(pending));
+  } catch {
+    // Ignore storage quota errors in restricted browsers.
+  }
 }
 
 const TIER_LABELS: Record<TierId, string> = {
@@ -59,6 +98,7 @@ export function DashboardClient() {
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [overview, setOverview] = useState<OverviewPayload | null>(null);
+  const [overviewError, setOverviewError] = useState<string | null>(null);
   const [keyLabel, setKeyLabel] = useState('');
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -68,37 +108,90 @@ export function DashboardClient() {
 
   const [intent, setIntent] = useState<BillingIntentState | null>(null);
   const [checkoutStage, setCheckoutStage] = useState<string | null>(null);
+  const [pendingCheckout, setPendingCheckout] = useState<StoredPendingCheckout | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [testMint, setTestMint] = useState('DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263');
   const [testKey, setTestKey] = useState('');
   const [testResult, setTestResult] = useState<{ status: number; headers: Record<string, string>; body: string } | null>(null);
   const [testBusy, setTestBusy] = useState(false);
 
+  const accountGenRef = useRef(0);
+
+  const resetSensitiveState = useCallback(() => {
+    setRevealedKey(null);
+    setCopiedKey(false);
+    setTestKey('');
+    setTestResult(null);
+    setIntent(null);
+    setCheckoutStage(null);
+    setPendingCheckout(null);
+    setWallet(null);
+    setOverviewError(null);
+    setActionError(null);
+    setActionNotice(null);
+  }, []);
+
   const loadKeys = useCallback(async () => {
-    const res = await fetch('/api/keys', { cache: 'no-store' });
-    if (res.status === 401) {
-      setSessionWallet(null);
-      setOverview(null);
-      return;
-    }
-    if (res.ok) {
+    const gen = accountGenRef.current;
+    setOverviewError(null);
+    try {
+      const res = await fetch('/api/keys', { cache: 'no-store' });
+      if (gen !== accountGenRef.current) return;
+      if (res.status === 401) {
+        setSessionWallet(null);
+        setOverview(null);
+        resetSensitiveState();
+        return;
+      }
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        setOverviewError(body?.error?.message ?? `Unable to load developer console (${res.status}).`);
+        return;
+      }
       const data = (await res.json()) as OverviewPayload;
+      if (gen !== accountGenRef.current) return;
       setOverview(data);
+    } catch {
+      if (gen === accountGenRef.current) {
+        setOverviewError('Network error while loading API keys and telemetry.');
+      }
     }
+  }, [resetSensitiveState]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
   }, []);
 
   useEffect(() => {
+    if (sessionWallet) {
+      setPendingCheckout(readPendingCheckoutForWallet(sessionWallet));
+    } else {
+      setPendingCheckout(null);
+    }
+  }, [sessionWallet]);
+
+  useEffect(() => {
     let active = true;
+    const gen = accountGenRef.current;
     (async () => {
       try {
         const res = await fetch('/api/auth/session', { cache: 'no-store' });
+        if (!active || gen !== accountGenRef.current) return;
+        if (!res.ok) {
+          setAuthError('Unable to check wallet session right now. Try refreshing.');
+          return;
+        }
         const data = (await res.json()) as { authenticated?: boolean; wallet?: string | null };
-        if (active && data.authenticated && data.wallet) {
+        if (active && gen === accountGenRef.current && data.authenticated && data.wallet) {
           setSessionWallet(data.wallet);
           await loadKeys();
         }
       } catch {
-        // Ignore boot check errors.
+        if (active && gen === accountGenRef.current) {
+          setAuthError('Unable to reach authentication service. Check your connection and retry.');
+        }
       } finally {
         if (active) setLoadingSession(false);
       }
@@ -111,13 +204,14 @@ export function DashboardClient() {
   async function signInWithWallet(preferred?: 'Solflare' | 'Phantom') {
     setAuthBusy(true);
     setAuthError(null);
+    accountGenRef.current += 1;
+    const gen = accountGenRef.current;
     try {
       const sel = await connectWallet(preferred);
-      if (!sel) {
-        setAuthError('No compatible Solana wallet found. Install Solflare or Phantom.');
+      if (!sel || gen !== accountGenRef.current) {
+        if (!sel) setAuthError('No compatible Solana wallet found. Install Solflare or Phantom.');
         return;
       }
-      setWallet(sel);
       const addr = walletAddress(sel) ?? sel.account.address;
       const chRes = await fetch('/api/auth/challenge', {
         method: 'POST',
@@ -139,25 +233,31 @@ export function DashboardClient() {
       if (!verRes.ok || !ver.wallet) {
         throw new Error(ver.error?.message ?? 'Signature verification failed.');
       }
+      if (gen !== accountGenRef.current) return;
 
+      resetSensitiveState();
+      setWallet(sel);
       setSessionWallet(ver.wallet);
       await loadKeys();
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Wallet sign-in failed.');
+      if (gen === accountGenRef.current) {
+        setAuthError(err instanceof Error ? err.message : 'Wallet sign-in failed.');
+      }
     } finally {
-      setAuthBusy(false);
+      if (gen === accountGenRef.current) setAuthBusy(false);
     }
   }
 
   async function signOut() {
-    await fetch('/api/auth/session', { method: 'DELETE' });
+    accountGenRef.current += 1;
     setSessionWallet(null);
     setOverview(null);
-    setRevealedKey(null);
-    setIntent(null);
+    resetSensitiveState();
+    await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => undefined);
   }
 
   async function issueKey(tier: 'explorer' | 'pro_trial') {
+    const gen = accountGenRef.current;
     setActionBusy(true);
     setActionError(null);
     setActionNotice(null);
@@ -171,6 +271,7 @@ export function DashboardClient() {
         })
       });
       const data = (await res.json()) as { rawKey?: string; error?: { message?: string } };
+      if (gen !== accountGenRef.current) return;
       if (!res.ok || !data.rawKey) {
         throw new Error(data.error?.message ?? 'Unable to create API key.');
       }
@@ -181,13 +282,16 @@ export function DashboardClient() {
       setActionNotice('API key created. Copy it now — the raw secret is only shown once.');
       await loadKeys();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to create API key.');
+      if (gen === accountGenRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Failed to create API key.');
+      }
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
   async function rotateKey(id: string) {
+    const gen = accountGenRef.current;
     setActionBusy(true);
     setActionError(null);
     setActionNotice(null);
@@ -198,6 +302,7 @@ export function DashboardClient() {
         body: JSON.stringify({ id })
       });
       const data = (await res.json()) as { rawKey?: string; error?: { message?: string } };
+      if (gen !== accountGenRef.current) return;
       if (!res.ok || !data.rawKey) throw new Error(data.error?.message ?? 'Rotate failed.');
       setRevealedKey(data.rawKey);
       setTestKey(data.rawKey);
@@ -205,30 +310,37 @@ export function DashboardClient() {
       setActionNotice('Key rotated. Copy the new secret immediately.');
       await loadKeys();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Rotate failed.');
+      if (gen === accountGenRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Rotate failed.');
+      }
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
   async function revokeKey(id: string) {
+    const gen = accountGenRef.current;
     setActionBusy(true);
     setActionError(null);
     setActionNotice(null);
     try {
       const res = await fetch(`/api/keys?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       const data = (await res.json()) as { error?: { message?: string } };
+      if (gen !== accountGenRef.current) return;
       if (!res.ok) throw new Error(data.error?.message ?? 'Revoke failed.');
       setActionNotice('Key revoked.');
       await loadKeys();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Revoke failed.');
+      if (gen === accountGenRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Revoke failed.');
+      }
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
   async function startCheckout(tier: 'pro' | 'institutional') {
+    const gen = accountGenRef.current;
     setActionBusy(true);
     setActionError(null);
     setActionNotice(null);
@@ -239,63 +351,154 @@ export function DashboardClient() {
         body: JSON.stringify({ tier })
       });
       const data = (await res.json()) as BillingIntentState & { error?: { message?: string } };
+      if (gen !== accountGenRef.current) return;
       if (!res.ok || !data.id) throw new Error(data.error?.message ?? 'Could not create checkout intent.');
       setIntent(data);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Checkout init failed.');
+      if (gen === accountGenRef.current) {
+        setActionError(err instanceof Error ? err.message : 'Checkout init failed.');
+      }
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
-  async function payIntentWithWallet() {
-    if (!intent) return;
+  async function confirmCheckoutSignature(intentId: string, txSignature: string, gen = accountGenRef.current) {
+    if (gen !== accountGenRef.current) return;
+    setCheckoutStage('Verifying payment on server…');
+    const res = await fetch('/api/billing/confirm', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ intentId, txSignature })
+    });
+    const data = (await res.json()) as { entitlementTier?: TierId; error?: { code?: string; message?: string } };
+    if (gen !== accountGenRef.current) return;
+    if (!res.ok || !data.entitlementTier) {
+      const code = data.error?.code;
+      if (code === 'intent_cancelled' || code === 'tx_failed' || code === 'unknown_intent' || code === 'already_confirmed') {
+        writePendingCheckout(null);
+        setPendingCheckout(null);
+      }
+      throw new Error(data.error?.message ?? 'Server verification failed.');
+    }
+
+    writePendingCheckout(null);
+    setPendingCheckout(null);
+    setIntent(null);
+    setCheckoutStage(null);
+    setActionNotice(`Upgraded to ${TIER_LABELS[data.entitlementTier]} for 30 days.`);
+    await loadKeys();
+  }
+
+  async function confirmPendingCheckout() {
+    if (!pendingCheckout) return;
+    const gen = accountGenRef.current;
     setActionBusy(true);
     setActionError(null);
     setActionNotice(null);
     try {
-      const activeWallet = wallet ?? (await connectWallet());
-      if (!activeWallet) throw new Error('Connect Phantom or Solflare to pay with Mainnet USDC.');
-      setWallet(activeWallet);
-      const addr = walletAddress(activeWallet) ?? activeWallet.account.address;
-      if (sessionWallet && addr !== sessionWallet) {
-        throw new Error(`Connected wallet (${shorten(addr)}) does not match signed-in wallet (${shorten(sessionWallet)}).`);
+      await confirmCheckoutSignature(pendingCheckout.intentId, pendingCheckout.signature, gen);
+    } catch (err) {
+      if (gen === accountGenRef.current) {
+        setCheckoutStage(null);
+        setActionError(err instanceof Error ? err.message : 'Pending payment confirmation failed.');
       }
+    } finally {
+      if (gen === accountGenRef.current) setActionBusy(false);
+    }
+  }
 
+  function dismissPendingCheckout() {
+    writePendingCheckout(null);
+    setPendingCheckout(null);
+    setActionNotice('Cleared pending checkout reminder.');
+  }
+
+  async function resolveMatchingWallet(preferredWallet?: 'Solflare' | 'Phantom'): Promise<WalletSelection> {
+    if (!preferredWallet && wallet && (!sessionWallet || (walletAddress(wallet) ?? wallet.account.address) === sessionWallet)) {
+      return wallet;
+    }
+    if (!preferredWallet && sessionWallet) {
+      const discovered = await discoverWallets();
+      for (const candidate of discovered) {
+        const matched = candidate.accounts?.find((acc) => acc.address === sessionWallet);
+        if (matched) {
+          const sel = { wallet: candidate, account: matched };
+          setWallet(sel);
+          return sel;
+        }
+      }
+    }
+    const connected = await connectWallet(preferredWallet);
+    if (!connected) {
+      throw new Error('Connect Solflare or Phantom to pay with Mainnet USDC.');
+    }
+    const addr = walletAddress(connected) ?? connected.account.address;
+    if (sessionWallet && addr !== sessionWallet) {
+      setWallet(null);
+      throw new Error(
+        `Connected wallet (${shorten(addr)}) does not match signed-in wallet (${shorten(sessionWallet)}). Switch account or pick Solflare/Phantom below.`
+      );
+    }
+    setWallet(connected);
+    return connected;
+  }
+
+  async function payIntentWithWallet(preferredWallet?: 'Solflare' | 'Phantom') {
+    if (!intent) return;
+    if (Date.now() >= Date.parse(intent.expiresAt)) {
+      setActionError('This checkout session expired. Create a fresh checkout before sending USDC.');
+      return;
+    }
+    if (pendingCheckout && pendingCheckout.intentId === intent.id) {
+      await confirmPendingCheckout();
+      return;
+    }
+    const gen = accountGenRef.current;
+    const activeWalletAddress = sessionWallet;
+    setActionBusy(true);
+    setActionError(null);
+    setActionNotice(null);
+    try {
+      const activeWallet = await resolveMatchingWallet(preferredWallet);
+      if (gen !== accountGenRef.current) return;
       const txSignature = await executeUsdcCheckoutTransfer({
         selection: activeWallet,
         usdcMint: intent.usdcMint,
         treasury: intent.treasury,
         amountAtomic: intent.amountAtomic,
         memo: intent.memo,
-        onStage: setCheckoutStage
+        intentId: intent.id,
+        tier: intent.tier,
+        priceUsdc: intent.priceUsdc,
+        expiresAtMs: Date.parse(intent.expiresAt),
+        onSignedPending: (signed) => {
+          if (!activeWalletAddress) return;
+          const record: StoredPendingCheckout = { ...signed, wallet: activeWalletAddress };
+          writePendingCheckout(record);
+          if (gen === accountGenRef.current) {
+            setPendingCheckout(record);
+          }
+        },
+        onStage: (stage) => {
+          if (gen === accountGenRef.current) setCheckoutStage(stage);
+        }
       });
 
-      setCheckoutStage('Verifying payment on server…');
-      const res = await fetch('/api/billing/confirm', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ intentId: intent.id, txSignature })
-      });
-      const data = (await res.json()) as { entitlementTier?: TierId; error?: { message?: string } };
-      if (!res.ok || !data.entitlementTier) {
-        throw new Error(data.error?.message ?? 'Server verification failed.');
-      }
-
-      setIntent(null);
-      setCheckoutStage(null);
-      setActionNotice(`Upgraded to ${TIER_LABELS[data.entitlementTier]} for 30 days.`);
-      await loadKeys();
+      await confirmCheckoutSignature(intent.id, txSignature, gen);
     } catch (err) {
-      setCheckoutStage(null);
-      setActionError(err instanceof Error ? err.message : 'USDC payment failed.');
+      if (gen === accountGenRef.current) {
+        setCheckoutStage(null);
+        setActionError(err instanceof Error ? err.message : 'USDC payment failed.');
+      }
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
   async function cancelCheckout() {
     if (!intent) return;
+    const gen = accountGenRef.current;
     setActionBusy(true);
     try {
       await fetch('/api/billing/cancel', {
@@ -303,21 +506,23 @@ export function DashboardClient() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ intentId: intent.id })
       });
-      setIntent(null);
+      if (gen === accountGenRef.current) setIntent(null);
     } finally {
-      setActionBusy(false);
+      if (gen === accountGenRef.current) setActionBusy(false);
     }
   }
 
   async function runApiTest() {
     const trimmed = testMint.trim();
     if (!trimmed) return;
+    const gen = accountGenRef.current;
     setTestBusy(true);
     try {
       const headers: Record<string, string> = { accept: 'application/json' };
       if (testKey.trim()) headers.authorization = `Bearer ${testKey.trim()}`;
       const res = await fetch(`/api/signal/${encodeURIComponent(trimmed)}`, { headers });
       const bodyText = await res.text();
+      if (gen !== accountGenRef.current) return;
       let pretty = bodyText;
       try {
         pretty = JSON.stringify(JSON.parse(bodyText), null, 2);
@@ -334,11 +539,14 @@ export function DashboardClient() {
         body: pretty.slice(0, 2600)
       });
     } finally {
-      setTestBusy(false);
+      if (gen === accountGenRef.current) setTestBusy(false);
     }
   }
 
-  const totalMonthUsage = overview?.keys.reduce((sum, item) => sum + item.monthUsage, 0) ?? 0;
+  const totalMonthUsage = overview?.walletMonthUsage ?? overview?.keys.reduce((sum, item) => sum + item.monthUsage, 0) ?? 0;
+  const intentExpired = intent !== null && nowMs >= Date.parse(intent.expiresAt);
+  const isInstitutional = overview?.entitlement.tier === 'institutional';
+  const hasMatchingPendingIntent = Boolean(pendingCheckout && intent && pendingCheckout.intentId === intent.id);
 
   return (
     <main className="shell dash-shell">
@@ -402,6 +610,21 @@ export function DashboardClient() {
         </section>
       )}
 
+      {!loadingSession && sessionWallet && !overview && (
+        <section className="dash-auth-card" aria-label="Workspace load error">
+          <h2>Unable to load developer telemetry</h2>
+          <p>{overviewError ?? 'The developer console could not load your API keys.'}</p>
+          <div className="dash-auth-actions">
+            <button type="button" className="dash-btn-primary" onClick={() => void loadKeys()}>
+              Retry loading workspace →
+            </button>
+            <button type="button" className="dash-btn-secondary" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        </section>
+      )}
+
       {!loadingSession && sessionWallet && overview && (
         <div className="dash-grid">
           <section className="dash-summary-bar" aria-label="Account summary">
@@ -453,6 +676,28 @@ export function DashboardClient() {
             </section>
           )}
 
+          {pendingCheckout && (
+            <section className="dash-checkout-card dash-pending-card" aria-label="Pending USDC confirmation">
+              <div>
+                <p className="card-kicker">PENDING MAINNET USDC VERIFICATION</p>
+                <h3>
+                  {TIER_LABELS[pendingCheckout.tier]} · {pendingCheckout.priceUsdc} USDC
+                </h3>
+                <p className="dash-checkout-meta">
+                  Signed tx: <code>{shorten(pendingCheckout.signature)}</code> · Verify on-chain without sending duplicate USDC.
+                </p>
+              </div>
+              <div className="dash-checkout-actions">
+                <button type="button" className="dash-btn-primary" disabled={actionBusy} onClick={() => void confirmPendingCheckout()}>
+                  {actionBusy ? 'Verifying…' : 'Verify Pending Payment →'}
+                </button>
+                <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={dismissPendingCheckout}>
+                  Dismiss
+                </button>
+              </div>
+            </section>
+          )}
+
           {intent && (
             <section className="dash-checkout-card" aria-label="USDC checkout">
               <div>
@@ -463,12 +708,40 @@ export function DashboardClient() {
                 <p className="dash-checkout-meta">
                   Treasury: <code>{shorten(intent.treasury)}</code> · Memo: <code>{intent.memo}</code>
                 </p>
+                {intentExpired && (
+                  <p className="dash-checkout-expired">
+                    Checkout window expired. Create a fresh checkout before approving any USDC transfer.
+                  </p>
+                )}
                 {checkoutStage && <p className="dash-checkout-stage">{checkoutStage}</p>}
               </div>
               <div className="dash-checkout-actions">
-                <button type="button" className="dash-btn-primary" disabled={actionBusy} onClick={() => void payIntentWithWallet()}>
-                  {actionBusy ? 'Processing…' : `Pay ${intent.priceUsdc} USDC →`}
-                </button>
+                {intentExpired ? (
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    disabled={actionBusy}
+                    onClick={() => void startCheckout(intent.tier)}
+                  >
+                    Create Fresh Checkout →
+                  </button>
+                ) : hasMatchingPendingIntent ? (
+                  <button type="button" className="dash-btn-primary" disabled={actionBusy} onClick={() => void confirmPendingCheckout()}>
+                    {actionBusy ? 'Verifying…' : 'Verify Signed Payment →'}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="dash-btn-primary" disabled={actionBusy} onClick={() => void payIntentWithWallet()}>
+                      {actionBusy ? 'Processing…' : `Pay ${intent.priceUsdc} USDC →`}
+                    </button>
+                    <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void payIntentWithWallet('Solflare')}>
+                      Solflare
+                    </button>
+                    <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void payIntentWithWallet('Phantom')}>
+                      Phantom
+                    </button>
+                  </>
+                )}
                 <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void cancelCheckout()}>
                   Cancel
                 </button>
@@ -503,17 +776,22 @@ export function DashboardClient() {
               </button>
             </div>
             <div className="dash-upgrade-row">
-              <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void startCheckout('pro')}>
-                Upgrade Pro · 49 USDC
-              </button>
+              {!isInstitutional && (
+                <button type="button" className="dash-btn-secondary" disabled={actionBusy} onClick={() => void startCheckout('pro')}>
+                  Upgrade Pro · 49 USDC
+                </button>
+              )}
               <button
                 type="button"
                 className="dash-btn-secondary"
                 disabled={actionBusy}
                 onClick={() => void startCheckout('institutional')}
               >
-                Upgrade Institutional · 499 USDC
+                {isInstitutional ? 'Renew Institutional · 499 USDC' : 'Upgrade Institutional · 499 USDC'}
               </button>
+              {isInstitutional && (
+                <span className="dash-upgrade-note">Institutional active · Pro downgrade disabled to preserve remaining term.</span>
+              )}
             </div>
           </section>
 
@@ -540,36 +818,45 @@ export function DashboardClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {overview.keys.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <strong>{item.label}</strong>
-                          <small>{item.keyPrefix}…</small>
-                        </td>
-                        <td>{TIER_LABELS[item.tier]}</td>
-                        <td>{item.rpmLimit} RPM</td>
-                        <td>
-                          {item.monthUsage.toLocaleString('en-US')} / {item.monthlyQuota.toLocaleString('en-US')}
-                        </td>
-                        <td>
-                          <span className={`dash-status ${item.revokedAt ? 'revoked' : 'active'}`}>
-                            {item.revokedAt ? `Revoked (${formatTime(item.revokedAt)})` : 'Active'}
-                          </span>
-                        </td>
-                        <td className="dash-key-actions">
-                          {!item.revokedAt && (
-                            <>
-                              <button type="button" disabled={actionBusy} onClick={() => void rotateKey(item.id)}>
-                                Rotate
-                              </button>
-                              <button type="button" disabled={actionBusy} onClick={() => void revokeKey(item.id)}>
-                                Revoke
-                              </button>
-                            </>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    {overview.keys.map((item) => {
+                      const isExpired = item.revokedAt === null && item.expiresAt !== null && Date.parse(item.expiresAt) <= nowMs;
+                      const statusLabel = item.revokedAt
+                        ? `Revoked (${formatTime(item.revokedAt)})`
+                        : isExpired && item.expiresAt
+                          ? `Expired (${formatTime(item.expiresAt)})`
+                          : 'Active';
+                      const statusClass = item.revokedAt || isExpired ? 'revoked' : 'active';
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <strong>{item.label}</strong>
+                            <small>{item.keyPrefix}…</small>
+                          </td>
+                          <td>{TIER_LABELS[item.tier]}</td>
+                          <td>{item.rpmLimit} RPM</td>
+                          <td>
+                            {item.monthUsage.toLocaleString('en-US')} / {item.monthlyQuota.toLocaleString('en-US')}
+                          </td>
+                          <td>
+                            <span className={`dash-status ${statusClass}`}>{statusLabel}</span>
+                          </td>
+                          <td className="dash-key-actions">
+                            {!item.revokedAt && (
+                              <>
+                                {!isExpired && (
+                                  <button type="button" disabled={actionBusy} onClick={() => void rotateKey(item.id)}>
+                                    Rotate
+                                  </button>
+                                )}
+                                <button type="button" disabled={actionBusy} onClick={() => void revokeKey(item.id)}>
+                                  Revoke
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
