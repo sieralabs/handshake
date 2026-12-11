@@ -24,6 +24,20 @@
   --disp: var(--font-disp), 'Space Grotesk', system-ui, sans-serif;
   --serif: var(--font-serif), Georgia, serif;
   --mono: var(--font-mono), 'JetBrains Mono', ui-monospace, monospace;
+  --nav-h: 70px;
+}
+
+@media (max-width: 760px) {
+  :root {
+    --nav-h: 64px;
+  }
+}
+
+.workspace,
+.result-card,
+.pricing-section,
+.faq-section {
+  scroll-margin-top: calc(var(--nav-h) + 18px);
 }
 
 * {
