@@ -99,8 +99,8 @@ export function WorkspaceSection(props: WorkspaceSectionProps) {
           <h2>real token or lookalike? verify before it moves.</h2>
         </div>
         <p className="section-helper">
-          like checking a bank recipient&apos;s name before sending—verify mint identity, Token-2022 permanent delegates,
-          and market telemetry in one place.
+          verify canonical mint identity, active mint/freeze keys, Token-2022 permanent delegates, and CoinGecko market
+          telemetry in one place.
         </p>
       </div>
 

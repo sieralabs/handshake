@@ -5,10 +5,10 @@
 .hero-banner {
   position: relative;
   overflow: hidden;
-  min-height: 440px;
+  min-height: 290px;
   display: flex;
   align-items: center;
-  padding: 56px 40px 84px;
+  padding: 28px 36px 48px;
   border: 1px solid var(--line-hair);
   border-radius: 28px;
   background: var(--char-900);
@@ -67,19 +67,70 @@
 }
 
 .hero-subtitle {
-  max-width: 510px;
-  margin: 18px 0 0;
+  max-width: 540px;
+  margin: 12px 0 0;
   color: var(--cream-300);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.hero-quick-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 5px 5px 5px 14px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--r-pill);
+  background: rgba(18, 14, 11, 0.9);
+  box-shadow: var(--shadow-soft);
+}
+
+.hero-quick-check input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cream-50);
+  font: 500 13px var(--mono);
+  outline: none;
+}
+
+.hero-quick-check input::placeholder {
+  color: var(--cream-600);
+}
+
+.hero-quick-check:focus-within {
+  border-color: rgba(255, 150, 64, 0.7);
 }
 
 .hero-cta-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 28px;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.hero-sample-pill {
+  padding: 5px 11px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-pill);
+  background: rgba(25, 20, 16, 0.85);
+  color: var(--cream-300);
+  font: 500 11.5px var(--mono);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.hero-sample-pill:hover {
+  border-color: rgba(255, 150, 64, 0.55);
+  color: var(--ember-300);
+}
+
+.hero-how-btn {
+  padding: 5px 12px;
+  font-size: 11.5px;
 }
 
 .hero-sponsors-strip {
@@ -87,7 +138,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 26px;
+  margin-top: 16px;
 }
 
 .sponsors-label {
@@ -559,6 +610,18 @@ a.sponsor-badge:hover {
 
   .hero-art-fade {
     background: linear-gradient(180deg, rgba(18, 14, 11, 0.14) 0%, rgba(18, 14, 11, 0.85) 36%, rgba(18, 14, 11, 0.99) 54%);
+  }
+
+  .hero-quick-check {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 16px;
+    padding: 10px;
+  }
+
+  .hero-quick-check .ember-btn {
+    width: 100%;
+    justify-content: center;
   }
 
   .featured-spotlight {

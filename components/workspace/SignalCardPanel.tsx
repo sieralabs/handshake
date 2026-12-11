@@ -98,6 +98,36 @@ export function SignalCardPanel({
   const showImage = Boolean(result?.status === 'Genuine' && result.imageUrl && !imgFailed);
   const imageReady = showImage && loadedImageUrl === result?.imageUrl;
 
+  const activeMintAuth = Boolean(result?.onChain?.mintAuthority);
+  const activeFreezeAuth = Boolean(result?.onChain?.freezeAuthority);
+  const bothRevoked = result?.onChain?.mintAuthority === null && result?.onChain?.freezeAuthority === null;
+  const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
+  const hasUnknownPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN'));
+  const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
+  const hasNoMarket = Boolean(result?.checks?.some((c) => c.code === 'NO_MARKET'));
+  const verdictScoreNote =
+    state === 'genuine'
+      ? bothRevoked
+        ? `Score ${scoreValue ?? 100} = +40 Market +40 RPC +20 ID (60/60 authority pts · revoked)`
+        : null
+      : state === 'risk'
+        ? hasNoMarket
+          ? `Override: KNOWN_LOOKALIKE · Score (${scoreValue ?? '—'}) reflects 0/40 market pts and never clears a spoof block`
+          : `Override: KNOWN_LOOKALIKE · Numeric score (${scoreValue ?? '—'}) never clears a copycat block`
+        : state === 'caution' && activeMintAuth && activeFreezeAuth
+          ? 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
+          : state === 'caution' && (activeMintAuth || activeFreezeAuth)
+            ? 'Authority penalty (−30 pts) applied · Explicit confirmation required'
+            : state === 'caution' && hasPermDelegate
+              ? 'Extension override: Token-2022 permanentDelegate detected · Confirmation required'
+              : state === 'caution' && hasUnknownPermDelegate
+                ? 'Extension override: Token-2022 permanentDelegate status unconfirmed'
+                : state === 'caution' && hasSymbolMismatch
+                  ? bothRevoked
+                    ? 'Symbol divergence (−25 pts) · Mint & freeze revoked'
+                    : 'Symbol divergence (−25 pts) applied'
+                  : null;
+
   return (
     <div id="lanes" className={`result-card result-${state}`} aria-live="polite">
       <div className="result-top">
@@ -185,6 +215,7 @@ export function SignalCardPanel({
             <div>
               <strong>{statusCopy.label}</strong>
               <p>{statusCopy.text}</p>
+              {verdictScoreNote && <span className="verdict-score-note">{verdictScoreNote}</span>}
             </div>
           </div>
 
@@ -211,8 +242,8 @@ export function SignalCardPanel({
                       : '—'}
                   </strong>
                 </div>
-                <div className="metric-box">
-                  <span>Market Cap</span>
+                <div className="metric-box" title="CoinGecko global market capitalization across all supported chains">
+                  <span>Market Cap (All Chains)</span>
                   <strong>{formatUsd(result?.market?.marketCapUsd)}</strong>
                 </div>
                 <div className="metric-box">
@@ -322,8 +353,8 @@ export function SignalCardPanel({
                       <span>Token Standard</span>
                       <strong className={tokenStandard.isToken2022 ? 'auth-warn' : ''}>{tokenStandard.label}</strong>
                     </div>
-                    <div className="onchain-pill-box">
-                      <span>Total Supply</span>
+                    <div className="onchain-pill-box" title="On-chain supply for this Solana SPL / Token-2022 mint">
+                      <span>Total Supply (Solana)</span>
                       <strong>{formatSupply(result?.supplyUi)}</strong>
                     </div>
                     <div className="onchain-pill-box">

@@ -271,7 +271,9 @@ test.describe('Signal Card browser flow', () => {
     await expect(card.getByText('Top-10 Holders (41.0% of supply)')).toBeVisible();
     await expect(card.getByText('via Solana RPC', { exact: true })).toBeVisible();
     await expect(card.getByText('Token Standard')).toBeVisible();
-    await expect(card.getByText('Total Supply')).toBeVisible();
+    await expect(card.getByText('Market Cap (All Chains)')).toBeVisible();
+    await expect(card.getByText('Total Supply (Solana)')).toBeVisible();
+    await expect(card.getByText(/0\/60 authority/i).first()).toBeVisible();
     await expect(card.getByText('1M', { exact: true })).toBeVisible();
     await expect(card.getByRole('link', { name: 'CoinGecko' })).toHaveAttribute('href', 'https://www.coingecko.com/en/api');
     expect(requestedMints).toEqual([USDC]);
@@ -313,6 +315,50 @@ test.describe('Signal Card browser flow', () => {
     await expect(page.getByLabel('Solana mint address')).toHaveValue(LOOKALIKE);
     await expect(page.locator('.result-card').getByText('Known lookalike mint')).toBeVisible();
     expect(requestedMints).toEqual([LOOKALIKE]);
+  });
+
+  test('does not claim authorities are revoked when authority fields are omitted, and distinguishes Token-2022 delegate verdicts', async ({ page }) => {
+    await page.route('**/api/signal/*', async (route, request) => {
+      const mint = decodeURIComponent(new URL(request.url()).pathname.split('/').pop() ?? '');
+      if (mint === GENUINE) {
+        return route.fulfill({
+          json: fixture({
+            checks: [{ code: 'ONCHAIN_METADATA', label: 'On-chain asset verified', detail: 'Asset account returned by Helius.', severity: 'positive', source: 'helius' }],
+            onchain: [{ source: 'helius', kind: 'onchain', data: { decimals: 6, supplyUi: 1_000_000 } }]
+          })
+        });
+      }
+      if (mint === TOKEN2022_MISMATCH) {
+        return route.fulfill({
+          json: fixture({
+            status: 'caution',
+            checks: [checks.revokedMint, checks.revokedFreeze, { code: 'PERMANENT_DELEGATE', label: 'Permanent delegate', detail: 'Active delegate', severity: 'warning', source: 'helius' }]
+          })
+        });
+      }
+      return route.fulfill({
+        json: fixture({
+          status: 'caution',
+          checks: [checks.revokedMint, checks.revokedFreeze, { code: 'PERMANENT_DELEGATE_UNKNOWN', label: 'Permanent delegate unknown', detail: 'Unconfirmed', severity: 'warning', source: 'helius' }]
+        })
+      });
+    });
+
+    await page.goto('/');
+    await page.getByLabel('Solana mint address').fill(GENUINE);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    const card = page.locator('.result-card');
+    await expect(card.getByText('Genuine signal')).toBeVisible();
+    await expect(card.getByText(/no active mint or freeze authority was reported/i)).toBeVisible();
+    await expect(card.getByText(/authorities are revoked/i)).toHaveCount(0);
+
+    await page.getByLabel('Solana mint address').fill(TOKEN2022_MISMATCH);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(card.getByText(/Token-2022 permanent delegate detected/i)).toBeVisible();
+
+    await page.getByLabel('Solana mint address').fill(USDC);
+    await page.getByRole('button', { name: 'Inspect this mint' }).click();
+    await expect(card.getByText(/Token-2022 permanent delegate status could not be confirmed/i)).toBeVisible();
   });
 
   test('shows holder data unavailable instead of decimals or supply', async ({ page }) => {

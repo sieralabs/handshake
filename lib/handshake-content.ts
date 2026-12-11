@@ -77,11 +77,11 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     logoUrl: '/tokens/usdc.png',
     badge: 'issuer guard',
     category: 'caution',
-    authorities: 'Mint & Freeze active (-60)',
+    authorities: 'Auth 0/60 pts · Mint & Freeze (-60)',
     verdictLabel: 'Caution',
     expectedScore: 40,
-    scoreNote: 'Issuer authority deduction',
-    ruleSummary: 'Authentic Circle issuer mint; active freeze/mint keys trigger explicit review.'
+    scoreNote: 'Issuer authority deduction (0/60 auth pts)',
+    ruleSummary: 'Authentic Circle mint; active Mint (-30) & Freeze (-30) keys leave 0/60 authority points and trigger Caution.'
   },
   {
     mint: 'GGfrNQzSjS7uEE3Px7CxCi73jSNobtD1fkrAZ62oWEZr',
@@ -89,11 +89,11 @@ export const WATCHLIST_TOKENS: readonly WatchlistToken[] = [
     name: 'N0AF Lookalike',
     badge: 'registry block',
     category: 'lookalike',
-    authorities: 'Registry impersonation (-40)',
+    authorities: 'Spoof lock · 0/40 market pts',
     verdictLabel: 'Lookalike Risk',
     expectedScore: 60,
-    scoreNote: '-40 Known lookalike flag',
-    ruleSummary: 'Clones name/ticker to trick buyers or slip into transfer history; flagged fail-closed.'
+    scoreNote: 'No CoinGecko market + spoof override',
+    ruleSummary: 'Listed in LookalikeRegistry; forced Lookalike Risk block regardless of 60/100 raw RPC score (0/40 market pts).'
   },
   {
     mint: '11111111111111111111111111111111',
@@ -276,7 +276,7 @@ export const PRICING: readonly PricingTier[] = [
     features: [
       'Web Signal Card for any Solana mint',
       'Wallet-signed SPL sends with risk gate',
-      'GET /api/signal/:mint, 30 requests per minute',
+      'GET /api/signal/:mint · 30 req/min, 10,000 lookups/mo',
       'Free self-serve API keys in Console'
     ],
     cta: { label: 'Open Console · Free', href: '/dashboard?tier=explorer' }

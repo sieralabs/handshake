@@ -16,6 +16,7 @@ const SPOTLIGHT_ORDER = [0, 4, 3] as const; // BONK (Genuine), N0AF (Lookalike),
 export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProps) {
   const [wordIdx, setWordIdx] = useState(0);
   const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const [quickMint, setQuickMint] = useState('');
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -25,6 +26,13 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
   }, []);
 
   const featured = WATCHLIST_TOKENS[SPOTLIGHT_ORDER[spotlightIdx]];
+
+  function runQuickInspect(targetMint: string) {
+    const trimmed = targetMint.trim() || WATCHLIST_TOKENS[0].mint;
+    onInspectMint(trimmed);
+    const el = document.getElementById('lanes') ?? document.getElementById('check');
+    el?.scrollIntoView({ behavior: 'smooth' });
+  }
 
   return (
     <section className="hero-stage-shell" aria-label="Hero showcase">
@@ -38,7 +46,7 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
         <div className="hero-copy-col">
           <p className="hero-kicker">
             <span className="eyebrow-dot" />
-            confirm before you sign · bank-style pre-send check
+            confirm before you sign · deterministic pre-sign check
           </p>
 
           <h1>
@@ -49,15 +57,53 @@ export function HeroSection({ onInspectMint, onOpenHowItWorks }: HeroSectionProp
 
           <p className="hero-subtitle">
             Scammers clone token names, logos, and lookalike addresses—while Token-2022 permanent delegates let issuers
-            pull tokens back after delivery. Like confirming a bank recipient&apos;s name before sending, paste any
-            Solana mint for a plain Genuine vs. Risk verdict with live proof.
+            pull tokens back after delivery. Paste any Solana mint below for an instant authority, spoof, and market
+            verdict.
           </p>
 
+          <form
+            className="hero-quick-check"
+            onSubmit={(e) => {
+              e.preventDefault();
+              runQuickInspect(quickMint);
+            }}
+          >
+            <input
+              type="text"
+              value={quickMint}
+              onChange={(e) => setQuickMint(e.target.value)}
+              placeholder="Paste Solana mint address (or leave blank for BONK)…"
+              aria-label="Fast mint lookup"
+            />
+            <button type="submit" className="ember-btn">
+              Inspect Live <span aria-hidden="true">→</span>
+            </button>
+          </form>
+
           <div className="hero-cta-row">
-            <a className="ember-btn" href="#check">
-              inspect a mint <span aria-hidden="true">→</span>
-            </a>
-            <button type="button" className="ghost-pill-btn" onClick={onOpenHowItWorks}>
+            <span className="sponsors-label">try live:</span>
+            <button
+              type="button"
+              className="hero-sample-pill"
+              onClick={() => runQuickInspect(WATCHLIST_TOKENS[0].mint)}
+            >
+              BONK (100)
+            </button>
+            <button
+              type="button"
+              className="hero-sample-pill"
+              onClick={() => runQuickInspect(WATCHLIST_TOKENS[3].mint)}
+            >
+              USDC (Issuer Auth)
+            </button>
+            <button
+              type="button"
+              className="hero-sample-pill"
+              onClick={() => runQuickInspect(WATCHLIST_TOKENS[4].mint)}
+            >
+              Demo Lookalike
+            </button>
+            <button type="button" className="ghost-pill-btn hero-how-btn" onClick={onOpenHowItWorks}>
               how it works
             </button>
           </div>

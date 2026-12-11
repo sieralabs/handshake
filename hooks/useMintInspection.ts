@@ -67,32 +67,61 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
 
   useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
 
-  const statusCopy = useMemo(
-    () =>
-      ({
-        NotConfigured: {
-          label: 'Awaiting mint',
-          text: 'Select a sample token or paste any Solana mint address to inspect identity, liquidity, and on-chain authorities.'
-        },
-        Genuine: {
-          label: 'Genuine signal',
-          text: 'Token identity, CoinGecko market context, and Solana on-chain evidence align cleanly.'
-        },
-        Caution: {
-          label: 'Caution · active risk',
-          text: 'The mint identity may be valid, but the returned evidence includes active authority or other risk flags.'
-        },
-        LookalikeRisk: {
-          label: 'Lookalike / caution',
-          text: 'Evidence is incomplete or mismatched. Inspect every authority and market warning before signing.'
-        },
-        Unknown: {
-          label: 'Unknown',
-          text: result?.message || 'This mint could not be verified. No transaction was created.'
-        }
-      })[status],
-    [status, result?.message]
-  );
+  const statusCopy = useMemo(() => {
+    const activeMint = Boolean(result?.onChain?.mintAuthority);
+    const activeFreeze = Boolean(result?.onChain?.freezeAuthority);
+    const revokedMint = result?.onChain?.mintAuthority === null;
+    const revokedFreeze = result?.onChain?.freezeAuthority === null;
+    const bothRevoked = revokedMint && revokedFreeze;
+    const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
+    const hasNoMarket = Boolean(result?.checks?.some((c) => c.code === 'NO_MARKET'));
+    const hasPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE'));
+    const hasUnknownPermDelegate = Boolean(
+      result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN')
+    );
+
+    const cautionText =
+      activeMint && activeFreeze
+        ? 'Mint (-30) and Freeze (-30) authorities are active, leaving 0/60 authority points — issuer keys can mint or freeze balances even on authentic tokens like Circle USDC.'
+        : activeMint
+          ? 'Active mint authority (-30 pts) — issuer can mint additional supply even when market identity is valid.'
+          : activeFreeze
+            ? 'Active freeze authority (-30 pts) — issuer key can freeze holder accounts before or after delivery.'
+            : hasPermDelegate
+              ? 'Token-2022 permanent delegate detected — a delegated authority can transfer or burn holder tokens.'
+              : hasUnknownPermDelegate
+                ? 'Token-2022 permanent delegate status could not be confirmed from the fetched mint extensions.'
+                : hasSymbolMismatch
+                  ? 'On-chain and CoinGecko ticker symbols diverge (-25 pts); verify canonical wrapped/SOL parity before signing.'
+                  : 'The mint identity may be valid, but the returned evidence includes active authority or coverage flags.';
+
+    return {
+      NotConfigured: {
+        label: 'Awaiting mint',
+        text: 'Select a sample token or paste any Solana mint address to inspect identity, liquidity, and on-chain authorities.'
+      },
+      Genuine: {
+        label: 'Genuine signal',
+        text: bothRevoked
+          ? 'Mint & freeze authorities are revoked (60/60 authority pts); CoinGecko market context and Solana RPC evidence align cleanly.'
+          : 'CoinGecko market context and Solana RPC evidence align cleanly; no active mint or freeze authority was reported.'
+      },
+      Caution: {
+        label: 'Caution · active risk',
+        text: cautionText
+      },
+      LookalikeRisk: {
+        label: 'Lookalike / caution',
+        text: hasNoMarket
+          ? 'Spoof override — no CoinGecko market price was returned (0/40 market points), and KNOWN_LOOKALIKE blocks approval regardless of numeric score.'
+          : 'Spoof override — KNOWN_LOOKALIKE blocks approval fail-closed regardless of numeric evidence score.'
+      },
+      Unknown: {
+        label: 'Unknown',
+        text: result?.message || 'This mint could not be verified. No transaction was created.'
+      }
+    }[status];
+  }, [status, result]);
 
   const hasSignal = status !== 'NotConfigured';
   const freshLabel =
