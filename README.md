@@ -40,7 +40,7 @@
 
 > *"Paste any canonical Solana mint before tokens move. Handshake cross-checks exact-mint lookalike registries, CoinGecko market & holder context, and Helius authority state—then builds a byte-verified SPL transfer that refuses unacknowledged risks."*
 
-Built by **SIERA Labs** for the **Superteam × CoinGecko Trading Track**, **Handshake** pairs real-time CoinGecko market intelligence and Solana on-chain authority proofs with an exact-byte SPL / Token-2022 transfer guard, cryptographic Wallet Standard & Ed25519 SIWS authentication, and metered Mainnet USDC API billing.
+Built by **SIERA Labs** for the **Superteam × CoinGecko Consumer Track**, **Handshake** pairs real-time CoinGecko market intelligence and Solana on-chain authority proofs with an exact-byte SPL / Token-2022 transfer guard, cryptographic Wallet Standard & Ed25519 SIWS authentication, and metered Mainnet USDC API billing.
 
 | Verification Capability | DEX Screeners & Price Trackers | Standard Wallet Confirm Dialogs | Handshake (SIERA Labs) |
 | :--- | :--- | :--- | :--- |
