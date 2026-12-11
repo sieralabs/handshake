@@ -1,24 +1,312 @@
 .arch-hero {
-  padding: 44px 0 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.9fr);
+  gap: 28px;
+  align-items: center;
+  padding: 40px 0 36px;
   border-bottom: 1px solid var(--line-hair);
 }
 
 .arch-hero h1 {
-  font-size: clamp(2rem, 4.4vw, 3.2rem);
-  max-width: 780px;
+  font-size: clamp(2rem, 3.8vw, 3.15rem);
+  line-height: 1.05;
+  max-width: 720px;
 }
 
 .arch-hero-sub {
-  max-width: 620px;
-  margin: 16px 0 0;
+  max-width: 600px;
+  margin: 14px 0 0;
   color: var(--cream-300);
   font-size: 15px;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .arch-hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.arch-telemetry-card {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-card);
+  background: var(--char-850);
+  box-shadow: var(--shadow-soft);
+}
+
+.arch-stat-cell {
+  padding: 14px;
+  border: 1px solid var(--line-hair);
+  border-radius: 14px;
+  background: var(--char-900);
+}
+
+.arch-stat-cell span {
+  display: block;
+  color: var(--cream-700);
+  font: 600 10px var(--mono);
+  letter-spacing: 0.08em;
+}
+
+.arch-stat-cell strong {
+  display: block;
+  margin: 6px 0 3px;
+  color: var(--cream-50);
+  font: 700 17px var(--disp);
+}
+
+.arch-stat-cell small {
+  display: block;
+  color: var(--cream-500);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.deep-section {
+  padding: 36px 0;
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.pipeline-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.pipeline-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-card);
+  background: var(--char-850);
+  box-shadow: var(--shadow-soft);
+}
+
+.pipeline-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.pipeline-stage {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 150, 64, 0.36);
+  background: rgba(255, 150, 64, 0.1);
+  color: var(--ember-400);
+  font: 600 10px var(--mono);
+  letter-spacing: 0.06em;
+}
+
+.pipeline-arrow {
+  color: var(--cream-700);
+  font: 600 14px var(--mono);
+}
+
+.pipeline-card h3 {
+  margin: 0 0 8px;
+  color: var(--cream-50);
+  font: 700 16px/1.3 var(--disp);
+}
+
+.pipeline-card p {
+  margin: 0 0 14px;
+  color: var(--cream-400);
+  font-size: 13px;
+  line-height: 1.55;
+  flex: 1;
+}
+
+.pipeline-card p code {
+  color: var(--ember-300);
+  font: 500 12px var(--mono);
+}
+
+.pipeline-card > code {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid var(--line-hair);
+  border-radius: 9px;
+  background: var(--char-900);
+  color: var(--sage-500);
+  font: 500 11px var(--mono);
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+.pipeline-card > code:focus-visible,
+.scoring-table-wrap:focus-visible {
+  outline: 2px solid var(--ember-400);
+  outline-offset: 2px;
+}
+
+.scoring-table-wrap {
+  margin-top: 22px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-card);
+  overflow-x: auto;
+  background: var(--char-850);
+}
+
+.scoring-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.scoring-table th {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line-hair);
+  text-align: left;
+  color: var(--cream-700);
+  font: 600 10px var(--mono);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.scoring-table td {
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line-hair);
+  color: var(--cream-300);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.scoring-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.scoring-table code {
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line-hair);
+  background: var(--char-900);
+  color: var(--ember-300);
+  font: 500 11px var(--mono);
+  white-space: nowrap;
+}
+
+.boundary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.boundary-card {
+  padding: 24px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--r-card);
+  background: var(--char-850);
+  box-shadow: var(--shadow-soft);
+}
+
+.boundary-card h3 {
+  margin: 0 0 8px;
+  color: var(--cream-50);
+  font: 700 18px var(--disp);
+}
+
+.boundary-sub {
+  margin: 0 0 16px;
+  color: var(--cream-400);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.boundary-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.boundary-list li {
+  padding: 11px 13px;
+  border: 1px solid var(--line-hair);
+  border-radius: 12px;
+  background: var(--char-900);
+  color: var(--cream-300);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.boundary-list strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--cream-50);
+  font: 600 13px var(--disp);
+}
+
+.boundary-list code {
+  color: var(--ember-300);
+  font: 500 11px var(--mono);
+}
+
+.arch-cta-banner {
+  margin: 36px 0 8px;
+  padding: 28px 30px;
+  border: 1px solid rgba(255, 150, 64, 0.34);
+  border-radius: var(--r-card);
+  background: linear-gradient(135deg, rgba(255, 150, 64, 0.1) 0%, rgba(25, 20, 16, 0.96) 65%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.arch-cta-banner h2 {
+  font-size: clamp(1.35rem, 2.3vw, 1.85rem);
+  margin: 4px 0 6px;
+}
+
+.arch-cta-banner p {
+  margin: 0;
+  color: var(--cream-300);
+  font-size: 14px;
+  max-width: 560px;
+}
+
+.arch-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 980px) {
+  .arch-hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .pipeline-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .boundary-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .arch-hero {
+    padding: 28px 0 28px;
+  }
+
+  .arch-telemetry-card,
+  .pipeline-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .arch-cta-banner {
+    padding: 22px 18px;
+  }
 }

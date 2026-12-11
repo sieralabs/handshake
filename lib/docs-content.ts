@@ -94,14 +94,14 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     table: {
       headers: ['Signal / Condition', 'Score Effect', 'Status & Gate Behavior'],
       rows: [
-        ['Canonical match & revoked authorities', '100 / 100', 'Genuine — ready without extra warning checkbox'],
-        ['Active Mint Authority', '-30 pts', 'Caution — requires explicit sender confirmation'],
-        ['Active Freeze Authority', '-30 pts', 'Caution — requires explicit sender confirmation'],
-        ['Known Lookalike Registry hit', '-40 pts', 'LookalikeRisk — flagged critical impersonation spoof'],
-        ['CoinGecko vs On-Chain symbol mismatch', '-25 pts', 'Caution — flags ticker discrepancy (e.g. WSOL vs SOL)'],
-        ['Top-10 holder share > 50%', '-15 pts', 'Caution — flags concentrated supply risk'],
-        ['Token-2022 permanentDelegate present', '-25 pts', 'Caution — gated behind explicit warning checkbox'],
-        ['Token-2022 scaledUiAmount / interest-bearing', 'Blocked', 'Refused unconditionally in Safe Send flow']
+        ['Base Evidence (Market +40, On-chain +40, Identity +20)', 'Up to 100', 'Must reach score >= 80 with zero risk overrides for Genuine'],
+        ['Active Mint Authority', '-30 pts', 'Forces Caution — requires explicit sender confirmation'],
+        ['Active Freeze Authority', '-30 pts', 'Forces Caution — requires explicit sender confirmation'],
+        ['CoinGecko vs On-Chain symbol mismatch', '-25 pts', 'Drops 100 -> 75 (<80 threshold, Caution — e.g. WSOL vs SOL)'],
+        ['Known Lookalike Registry hit', 'Override', 'Forces Caution / LookalikeRisk regardless of numeric score'],
+        ['Token-2022 permanentDelegate present / unknown', 'Override', 'Forces Caution — gated behind explicit warning checkbox'],
+        ['Top-10 holder share > 50%', 'Warning', 'Flags CONCENTRATED_HOLDERS evidence row in Signal Report'],
+        ['Token-2022 scaledUiAmount / interest-bearing', 'Blocked', 'Refused unconditionally in Safe Send flow before signing']
       ]
     },
     paragraphs: [

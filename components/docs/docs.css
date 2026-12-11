@@ -117,6 +117,8 @@
   color: var(--cream-500);
   font: 500 11px var(--mono);
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .docs-raw-link:hover {
