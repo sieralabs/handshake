@@ -36,9 +36,9 @@ export const PRICING: readonly PricingTier[] = [
       'Web Signal Card for any Solana mint',
       'Wallet-signed SPL sends with risk gate',
       'GET /api/signal/:mint, 30 requests per minute',
-      'CoinGecko × Solana evidence, live'
+      'Free self-serve API keys in Console'
     ],
-    cta: { label: 'Start inspecting', href: '#check' }
+    cta: { label: 'Open Console · Free', href: '/dashboard?tier=explorer' }
   },
   {
     name: 'Pro',
@@ -49,9 +49,9 @@ export const PRICING: readonly PricingTier[] = [
       'Everything in Explorer',
       'Dedicated API key, 300 requests per minute',
       '100,000 Signal Card lookups per month',
-      'Email support within 2 business days'
+      '14-day free trial via Solana wallet auth'
     ],
-    cta: { label: 'Request Pro access', href: 'mailto:hello@sieralabs.com?subject=Handshake%20Pro' },
+    cta: { label: 'Start 14-day free trial', href: '/dashboard?tier=pro_trial' },
     featured: true
   },
   {
@@ -62,10 +62,10 @@ export const PRICING: readonly PricingTier[] = [
     features: [
       'Everything in Pro',
       '1,500 requests per minute, 2,000,000 lookups per month',
-      'Custom lookalike registry entries',
+      'Instant Mainnet USDC activation',
       'Priority support and integration review'
     ],
-    cta: { label: 'Contact sales', href: 'mailto:hello@sieralabs.com?subject=Handshake%20Institutional' }
+    cta: { label: 'Upgrade with USDC', href: '/dashboard?tier=institutional' }
   }
 ];
 
@@ -88,7 +88,7 @@ export const FAQS = [
   },
   {
     q: 'Can wallets and teams integrate Handshake?',
-    a: 'Yes. Wallets, merchants, and token communities can integrate the Signal Card API or reach us at hello@sieralabs.com and GitHub.'
+    a: 'Yes. Wallets, merchants, and token communities can issue keys in the Developer Console or reach us at hello@sieralabs.com and GitHub.'
   }
 ] as const;
 

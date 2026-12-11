@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import './navbar.css';
 import { shorten } from '../../lib/format';
 import { walletAddress, type WalletSelection } from '../../lib/solana/wallet';
@@ -28,10 +29,14 @@ export function Navbar({ wallet, connecting, onConnect }: NavbarProps) {
           <a href="#check">Inspector</a>
           <a href="#lanes">Verification</a>
           <a href="#pricing">API &amp; Pricing</a>
+          <Link href="/dashboard">Console</Link>
           <a href="#faq">FAQ</a>
         </div>
 
         <div className="top-actions">
+          <Link className="nav-pill" href="/dashboard">
+            Console
+          </Link>
           <a className="nav-pill" href="https://github.com/sieralabs/handshake" target="_blank" rel="noreferrer noopener">
             GitHub ↗
           </a>
