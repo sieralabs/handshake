@@ -32,6 +32,7 @@ test("health calls the public health endpoint without an API key", async () => {
   const headers = calls[0]?.init?.headers as Headers;
   assert.equal(headers.get("x-api-key"), null);
   assert.equal(headers.get("accept"), "application/json");
+  assert.equal(calls[0]?.init?.redirect, undefined);
 });
 
 test("signal encodes the mint path segment and forwards the API key", async () => {
@@ -45,6 +46,15 @@ test("signal encodes the mint path segment and forwards the API key", async () =
   assert.equal(url.pathname, `/api/signal/${mint}`);
   const headers = calls[0]?.init?.headers as Headers;
   assert.equal(headers.get("x-api-key"), "hs_live_test");
+  assert.equal(calls[0]?.init?.redirect, "error");
+});
+
+test("api keys require an https baseUrl", () => {
+  assert.throws(
+    () => new HandshakeClient({ baseUrl: "http://api.example.test", apiKey: "hs_live_test" }),
+    /apiKey requires an https baseUrl/,
+  );
+  assert.doesNotThrow(() => new HandshakeClient({ baseUrl: "http://127.0.0.1:3000" }));
 });
 
 test("signal rejects malformed mints before path normalization", async () => {

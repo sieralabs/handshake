@@ -61,6 +61,8 @@ Anonymous signal requests use the service's public rate limit. If you have a Han
 const client = new HandshakeClient({ apiKey: "hs_live_YOUR_KEY" });
 ```
 
+Metered requests that carry `x-api-key` require an HTTPS `baseUrl` and reject redirects instead of forwarding the key to a redirect target; use the final deployment URL in `baseUrl`.
+
 A custom deployment or test server can be selected with `baseUrl`:
 
 ```ts

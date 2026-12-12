@@ -83,6 +83,9 @@ export class HandshakeClient {
   constructor(options: HandshakeClientOptions = {}) {
     this.baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.apiKey = options.apiKey;
+    if (this.apiKey && new URL(this.baseUrl).protocol !== "https:") {
+      throw new TypeError("apiKey requires an https baseUrl");
+    }
     const customFetch = options.fetch;
     this.fetchImpl = customFetch
       ? (input, init) => customFetch(input, init)
@@ -114,7 +117,10 @@ export class HandshakeClient {
       headers.set("x-api-key", this.apiKey);
     }
 
-    const response = await this.fetchImpl(new URL(path.replace(/^\/+/, ""), `${this.baseUrl}/`), { headers });
+    const response = await this.fetchImpl(new URL(path.replace(/^\/+/, ""), `${this.baseUrl}/`), {
+      headers,
+      ...(options.sendApiKey && this.apiKey ? { redirect: "error" as const } : {}),
+    });
     const text = await response.text();
     const body = parseJson(text);
 
