@@ -115,7 +115,9 @@ export function SignalCardPanel({
           ? `Override: KNOWN_LOOKALIKE · Score (${scoreValue ?? '—'}) reflects 0/40 market pts and never clears a spoof block`
           : `Override: KNOWN_LOOKALIKE · Numeric score (${scoreValue ?? '—'}) never clears a copycat block`
         : state === 'caution' && activeMintAuth && activeFreezeAuth
-          ? 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
+          ? result?.market?.priceUsd !== undefined
+            ? 'Market & lookalike checks pass · Active Mint (−30) & Freeze (−30) issuer keys leave 0/60 authority pts'
+            : 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
           : state === 'caution' && (activeMintAuth || activeFreezeAuth)
             ? 'Authority penalty (−30 pts) applied · Explicit confirmation required'
             : state === 'caution' && hasPermDelegate
