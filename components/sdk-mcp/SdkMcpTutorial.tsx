@@ -27,14 +27,14 @@ const QUICKSTART = [
   'console.log(`${signal.mint}: ${signal.status}, score ${signal.score}`);'
 ].join('\n');
 
-const MCP_RUN = 'node mcp/dist/index.js';
+const MCP_RUN = 'npx -y @sieralabshandshake/mcp';
 
 const MCP_CONFIG = [
   '{',
   '  "mcpServers": {',
   '    "handshake": {',
-  '      "command": "node",',
-  '      "args": ["/absolute/path/to/handshake/mcp/dist/index.js"],',
+  '      "command": "npx",',
+  '      "args": ["-y", "@sieralabshandshake/mcp"],',
   '      "env": {',
   '        "HANDSHAKE_BASE_URL": "https://handshake.sieralabs.com"',
   '      }',
@@ -165,14 +165,14 @@ export function SdkMcpTutorial() {
           <p className="docs-kicker">STEP 03 · MCP SERVER</p>
           <h2 id="mcp-title">Run the stdio server and connect your client.</h2>
           <p>
-            After <code>npm install</code> and <code>npm run build:packages</code>, start the{' '}
-            <code>@sieralabshandshake/mcp</code> stdio server from the repository root. It stays attached to stdio for
-            the MCP client.
+            Run the published <code>@sieralabshandshake/mcp</code> stdio server via <code>npx</code> (or start{' '}
+            <code>node mcp/dist/index.js</code> after building from source). It stays attached to stdio for your MCP
+            client.
           </p>
           <CodeBlock
-            label="Terminal · run MCP server"
+            label="Terminal · run published MCP server"
             code={MCP_RUN}
-            copied={copiedBlock === 'Terminal · run MCP server'}
+            copied={copiedBlock === 'Terminal · run published MCP server'}
             onCopy={copyBlock}
           />
           <CodeBlock
