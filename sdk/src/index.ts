@@ -97,7 +97,14 @@ export class HandshakeClient {
     if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
       throw new TypeError("signal mint must be 32-44 base58 characters");
     }
-    return this.request<SignalCard>(`/api/signal/${encodeURIComponent(mint)}`, { sendApiKey: true });
+    try {
+      return await this.request<SignalCard>(`/api/signal/${encodeURIComponent(mint)}`, { sendApiKey: true });
+    } catch (error) {
+      if (error instanceof HandshakeApiError && error.status === 503 && isSignalCard(error.body)) {
+        return error.body;
+      }
+      throw error;
+    }
   }
 
   private async request<T>(path: string, options: { sendApiKey: boolean }): Promise<T> {
@@ -116,6 +123,18 @@ export class HandshakeClient {
     }
     return body as T;
   }
+}
+
+function isSignalCard(body: unknown): body is SignalCard {
+  if (typeof body !== "object" || body === null) {
+    return false;
+  }
+  const card = body as Partial<SignalCard>;
+  return typeof card.mint === "string"
+    && (card.status === "verified" || card.status === "caution" || card.status === "unknown" || card.status === "error")
+    && Array.isArray(card.checks)
+    && Array.isArray(card.errors)
+    && (card.freshness === "live" || card.freshness === "partial" || card.freshness === "unavailable");
 }
 
 function parseJson(text: string): unknown {

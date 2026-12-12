@@ -57,6 +57,43 @@ test("signal rejects malformed mints before path normalization", async () => {
   assert.equal(calls.length, 0);
 });
 
+test("signal returns documented 503 error cards", async () => {
+  const mint = "1".repeat(32);
+  const payload = {
+    mint,
+    status: "error",
+    score: null,
+    confidence: null,
+    reasons: ["coingecko unavailable"],
+    checks: [],
+    token: [],
+    market: [],
+    onchain: [],
+    checkedAt: "now",
+    freshness: "unavailable",
+    sources: ["coingecko", "helius"],
+    attribution: {},
+    errors: [{ source: "coingecko", code: "request_failed", message: "upstream unavailable" }],
+  };
+  const { fetchMock } = mockFetch(payload, 503);
+  const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+
+  const result = await client.signal(mint);
+
+  assert.deepEqual(result, payload);
+});
+
+test("signal still rejects malformed 503 responses", async () => {
+  const { fetchMock } = mockFetch("upstream unavailable", 503);
+  const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+
+  await assert.rejects(client.signal("1".repeat(32)), (error: unknown) => {
+    assert.ok(error instanceof HandshakeApiError);
+    assert.equal(error.status, 503);
+    return true;
+  });
+});
+
 test("baseUrl path prefixes are preserved", async () => {
   const { fetchMock, calls } = mockFetch({ status: "ok", service: "handshake", version: "0", timestamp: "now" });
   const client = new HandshakeClient({ baseUrl: "https://api.example.test/prefix/", fetch: fetchMock });
