@@ -7,7 +7,7 @@ const serverUrl = new URL("../dist/index.js", import.meta.url);
 try {
   await access(serverUrl);
 } catch {
-  console.error("handshake-mcp is not built yet. Run `npm run build:mcp` from the repository root.");
+  console.error("handshake-mcp is not built yet. Run `npm run build:packages` from the repository root.");
   process.exit(1);
 }
 
