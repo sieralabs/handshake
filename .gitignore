@@ -33,3 +33,6 @@ pnpm-debug.log*
 
 # TypeScript package test builds
 dist-test/
+
+# Internal work log, never published
+RUNBOOK.md
