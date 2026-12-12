@@ -30,3 +30,6 @@ pnpm-debug.log*
 # Local SQLite store
 .data/
 *.sqlite*
+
+# TypeScript package test builds
+dist-test/
