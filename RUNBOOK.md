@@ -14,6 +14,7 @@
 2026-12-12 13:00 WIB — [sdk-mcp] — triaged CodeRabbit MCP credential comment — initially treated as a stack-context false positive, then corrected after review showed the top branch was stale
 2026-12-12 13:16 WIB — [sdk-mcp] — rebased the MCP PR onto the current SDK branch after CodeRabbit reviewed a stale stacked head — MCP head now includes the HTTPS, redirect, and 503 signal-card fixes; review threads resolved
 2026-12-12 13:26 WIB — [sdk-mcp] — fixed deployment URL path-prefix hardening and restacked MCP — query and fragment delimiters, including empty suffixes, are rejected; lint, typecheck, and 11/11 SDK tests passed
+2026-12-12 13:28 WIB — [sdk-mcp] — reran final MCP stdio e2e after review fixes — 2 tools listed and handshake_health returned status ok for service handshake
 
 ## CodeRabbit findings
 
