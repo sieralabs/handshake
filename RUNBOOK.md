@@ -9,9 +9,12 @@
 2026-12-12 12:30 WIB — [sdk-mcp] — fixed Devin Review signal-card error handling — documented 503 provider-error cards now retain freshness and diagnostics; 9/9 mock-HTTP SDK tests and a live signal check passed
 2026-12-12 12:30 WIB — [sdk-mcp] — fixed clean-checkout MCP typecheck — root TypeScript path mapping resolves the SDK source before package builds; lint, typecheck, and package builds passed
 2026-12-12 12:33 WIB — [sdk-mcp] — fixed first CodeRabbit review round — documented 503 signal-card semantics and corrected the MCP launcher recovery command
+2026-12-12 12:43 WIB — [sdk-mcp] — fixed second CodeRabbit SDK review round — documented lookalike caution behavior and fully validated 503 signal cards; 9/9 SDK tests and a live signal check passed
 
 ## CodeRabbit findings
 
 - PR #38, `sdk/src/index.ts:104` — SDK error documentation still said every HTTP error throws even though documented 503 signal cards resolve — real documentation bug — `sdk/README.md` now explains the 503 card exception and tells callers to inspect `status`, `freshness`, `checks`, and `errors`.
+- PR #38, `sdk/README.md:74` — Documentation omitted that a registered lookalike mint can return HTTP 200 with `status: caution` even when providers fail — real documentation bug — the Errors section now tells callers not to infer provider health from HTTP status or card status alone.
+- PR #38, `sdk/README.md:74` — The malformed-503 guarantee was stronger than the shallow card validation — real bug — 503 cards now validate scalar fields plus every check, evidence, attribution, and provider-error entry before resolving.
 - PR #39, `mcp/src/index.ts:7` — clean-checkout root typecheck could not resolve `@handshake/sdk` before package builds — real bug — root TypeScript path mapping now resolves the SDK source; lint, typecheck, and package builds passed.
 - PR #39, `mcp/bin/handshake-mcp.js:10` — launcher recovery command omitted the SDK build prerequisite — real documentation bug — the message now recommends `npm run build:packages`.
