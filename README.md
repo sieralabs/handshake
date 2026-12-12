@@ -1,8 +1,7 @@
-<div align="center">
+https://github.com/user-attachments/assets/53691eea-6d93-4729-9f35-38db9a93859f
+<p align="center">Also on YouTube: <a href="https://youtu.be/7vUm_bILFPs">https://youtu.be/7vUm_bILFPs</a></p>
 
-<a href="https://handshake.sieralabs.com">
-  <img src="docs/screenshots/handshake-banner.png" alt="Handshake — Pre-Sign Solana Token Verification" width="100%" />
-</a>
+<div align="center">
 
 <h1>Handshake</h1>
 
