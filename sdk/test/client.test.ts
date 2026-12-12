@@ -66,6 +66,14 @@ test("baseUrl rejects query and fragment components", () => {
     () => new HandshakeClient({ baseUrl: "https://api.example.test/prefix#tenant" }),
     /baseUrl must not include a query or fragment/,
   );
+  assert.throws(
+    () => new HandshakeClient({ baseUrl: "https://api.example.test/prefix?" }),
+    /baseUrl must not include a query or fragment/,
+  );
+  assert.throws(
+    () => new HandshakeClient({ baseUrl: "https://api.example.test/prefix#" }),
+    /baseUrl must not include a query or fragment/,
+  );
 });
 
 test("signal rejects malformed mints before path normalization", async () => {
