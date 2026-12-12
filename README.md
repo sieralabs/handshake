@@ -158,6 +158,12 @@ curl -sS -i -H "X-API-Key: hs_live_YOUR_KEY" \
 
 ---
 
+## TypeScript SDK
+
+[`sdk/`](sdk/) is a typed TypeScript client for the verified public API endpoints (`GET /api/health` and `GET /api/signal/:mint`), with mock-HTTP tests. It builds from the repository root with `npm install && npm run build:sdk`. Wallet-authenticated billing, key-management, and transaction endpoints are intentionally outside the SDK surface.
+
+---
+
 ## Architecture
 
 ```text

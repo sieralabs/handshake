@@ -3,14 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "sdk"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:sdk": "npm run build --workspace @handshake/sdk",
     "start": "next start",
     "e2e": "playwright test",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run server/test/*.test.ts && node --test tests/*.test.mjs"
+    "test": "vitest run server/test/*.test.ts && node --test tests/*.test.mjs && npm run test:sdk",
+    "test:sdk": "npm test --workspace @handshake/sdk"
   },
   "dependencies": {
     "@solana/spl-memo": "^0.3.1",
