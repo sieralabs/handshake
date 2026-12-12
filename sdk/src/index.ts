@@ -126,15 +126,72 @@ export class HandshakeClient {
 }
 
 function isSignalCard(body: unknown): body is SignalCard {
-  if (typeof body !== "object" || body === null) {
+  if (!isRecord(body)) {
     return false;
   }
   const card = body as Partial<SignalCard>;
   return typeof card.mint === "string"
     && (card.status === "verified" || card.status === "caution" || card.status === "unknown" || card.status === "error")
-    && Array.isArray(card.checks)
-    && Array.isArray(card.errors)
-    && (card.freshness === "live" || card.freshness === "partial" || card.freshness === "unavailable");
+    && isNullableNumber(card.score)
+    && isNullableNumber(card.confidence)
+    && isStringArray(card.reasons)
+    && Array.isArray(card.checks) && card.checks.every(isSignalCheck)
+    && Array.isArray(card.token) && card.token.every(isSignalEvidence)
+    && Array.isArray(card.market) && card.market.every(isSignalEvidence)
+    && Array.isArray(card.onchain) && card.onchain.every(isSignalEvidence)
+    && typeof card.checkedAt === "string"
+    && (card.freshness === "live" || card.freshness === "partial" || card.freshness === "unavailable")
+    && isStringArray(card.sources)
+    && isStringRecord(card.attribution)
+    && Array.isArray(card.errors) && card.errors.every(isProviderError);
+}
+
+function isNullableNumber(value: unknown): value is number | null {
+  return typeof value === "number" || value === null;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return isRecord(value) && Object.values(value).every((entry) => typeof entry === "string");
+}
+
+function isSignalEvidence(value: unknown): value is SignalEvidence {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const evidence = value as Partial<SignalEvidence>;
+  return (evidence.source === "coingecko" || evidence.source === "helius")
+    && (evidence.kind === "token" || evidence.kind === "market" || evidence.kind === "onchain")
+    && isRecord(evidence.data);
+}
+
+function isSignalCheck(value: unknown): value is SignalCheck {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const check = value as Partial<SignalCheck>;
+  return typeof check.code === "string"
+    && typeof check.label === "string"
+    && typeof check.detail === "string"
+    && (check.severity === "positive" || check.severity === "warning" || check.severity === "negative" || check.severity === "neutral")
+    && (check.source === "coingecko" || check.source === "helius" || check.source === "handshake");
+}
+
+function isProviderError(value: unknown): value is ProviderError {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const error = value as Partial<ProviderError>;
+  return (error.source === "coingecko" || error.source === "helius")
+    && (error.code === "not_configured" || error.code === "request_failed" || error.code === "invalid_response")
+    && typeof error.message === "string";
 }
 
 function parseJson(text: string): unknown {

@@ -71,7 +71,7 @@ const client = new HandshakeClient({ baseUrl: "http://127.0.0.1:3000" });
 
 HTTP errors throw `HandshakeApiError`. The error exposes `status`, `code`, `detail`, and the parsed response `body` when available.
 
-`signal(mint)` has one documented exception: when both providers fail, the API returns HTTP 503 with a complete signal card whose `status` is `"error"`. The SDK resolves with that card instead of throwing so callers can inspect `card.status`, `card.freshness`, `card.checks`, and `card.errors`. Malformed 503 responses still throw `HandshakeApiError`.
+`signal(mint)` has one documented exception: when both providers fail and no registered lookalike match applies, the API returns HTTP 503 with a complete signal card whose `status` is `"error"`. The SDK resolves with that card instead of throwing so callers can inspect `card.status`, `card.freshness`, `card.checks`, and `card.errors`. A registered lookalike mint can return HTTP 200 with `status: "caution"` even when providers fail, so callers should not infer provider health from HTTP status or `card.status` alone. Malformed 503 responses still throw `HandshakeApiError`.
 
 ## Tests
 

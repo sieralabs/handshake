@@ -84,14 +84,34 @@ test("signal returns documented 503 error cards", async () => {
 });
 
 test("signal still rejects malformed 503 responses", async () => {
-  const { fetchMock } = mockFetch("upstream unavailable", 503);
-  const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+  for (const payload of [
+    "upstream unavailable",
+    {
+      mint: "1".repeat(32),
+      status: "error",
+      score: null,
+      confidence: null,
+      reasons: [],
+      checks: [null],
+      token: [],
+      market: [],
+      onchain: [],
+      checkedAt: "now",
+      freshness: "unavailable",
+      sources: [],
+      attribution: {},
+      errors: [42],
+    },
+  ]) {
+    const { fetchMock } = mockFetch(payload, 503);
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
 
-  await assert.rejects(client.signal("1".repeat(32)), (error: unknown) => {
-    assert.ok(error instanceof HandshakeApiError);
-    assert.equal(error.status, 503);
-    return true;
-  });
+    await assert.rejects(client.signal("1".repeat(32)), (error: unknown) => {
+      assert.ok(error instanceof HandshakeApiError);
+      assert.equal(error.status, 503);
+      return true;
+    });
+  }
 });
 
 test("baseUrl path prefixes are preserved", async () => {
