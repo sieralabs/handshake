@@ -1,5 +1,5 @@
 {
-  "name": "@handshake/sdk",
+  "name": "@sieralabshandshake/sdk",
   "version": "0.1.0",
   "description": "Typed TypeScript client for the public Handshake API",
   "type": "module",

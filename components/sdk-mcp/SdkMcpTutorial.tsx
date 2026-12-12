@@ -6,6 +6,8 @@ import { copyTextSafe } from '../../lib/format';
 import '../docs/docs.css';
 import './sdk-mcp.css';
 
+const NPM_INSTALL = 'npm install @sieralabshandshake/sdk';
+
 const INSTALL_COMMANDS = [
   'git clone https://github.com/sieralabs/handshake.git',
   'cd handshake',
@@ -13,10 +15,8 @@ const INSTALL_COMMANDS = [
   'npm run build:packages'
 ].join('\n');
 
-const LOCAL_INSTALL = 'npm install /path/to/handshake/sdk';
-
 const QUICKSTART = [
-  'import { HandshakeClient } from "@handshake/sdk";',
+  'import { HandshakeClient } from "@sieralabshandshake/sdk";',
   '',
   'const client = new HandshakeClient();',
   '',
@@ -121,21 +121,21 @@ export function SdkMcpTutorial() {
 
         <section className="sdk-section" id="install" aria-labelledby="install-title">
           <p className="docs-kicker">STEP 01 · INSTALL</p>
-          <h2 id="install-title">Clone, install, and build both workspace packages.</h2>
+          <h2 id="install-title">Install the SDK from npm or build from source.</h2>
           <p>
-            The SDK is not published to the npm registry. Build it from this repository, then use it inside the
-            workspace or install the local folder into another project.
+            Install <code>@sieralabshandshake/sdk</code> directly from npm, or build both workspace packages from a
+            local checkout of this repository.
           </p>
           <CodeBlock
-            label="Terminal · install and build"
-            code={INSTALL_COMMANDS}
-            copied={copiedBlock === 'Terminal · install and build'}
+            label="Terminal · install published SDK"
+            code={NPM_INSTALL}
+            copied={copiedBlock === 'Terminal · install published SDK'}
             onCopy={copyBlock}
           />
           <CodeBlock
-            label="Terminal · use from another project"
-            code={LOCAL_INSTALL}
-            copied={copiedBlock === 'Terminal · use from another project'}
+            label="Terminal · install and build from source"
+            code={INSTALL_COMMANDS}
+            copied={copiedBlock === 'Terminal · install and build from source'}
             onCopy={copyBlock}
           />
         </section>

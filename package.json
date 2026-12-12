@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:sdk": "npm run build --workspace @handshake/sdk",
+    "build:sdk": "npm run build --workspace @sieralabshandshake/sdk",
     "build:mcp": "npm run build --workspace @handshake/mcp",
     "build:packages": "npm run build:sdk && npm run build:mcp",
     "start": "next start",
@@ -18,7 +18,7 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "test": "vitest run server/test/*.test.ts && node --test tests/*.test.mjs && npm run test:sdk",
-    "test:sdk": "npm test --workspace @handshake/sdk"
+    "test:sdk": "npm test --workspace @sieralabshandshake/sdk"
   },
   "dependencies": {
     "@solana/spl-memo": "^0.3.1",

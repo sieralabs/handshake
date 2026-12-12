@@ -16,7 +16,7 @@
     "plugins": [{ "name": "next" }],
     "types": ["node", "vitest/globals"],
     "paths": {
-      "@handshake/sdk": ["./sdk/src/index.ts"]
+      "@sieralabshandshake/sdk": ["./sdk/src/index.ts"]
     }
   },
   "include": ["next-env.d.ts", ".next/types/**/*.ts", "**/*.ts", "**/*.tsx"],
