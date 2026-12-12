@@ -10,6 +10,7 @@
 2026-12-12 12:30 WIB — [sdk-mcp] — fixed clean-checkout MCP typecheck — root TypeScript path mapping resolves the SDK source before package builds; lint, typecheck, and package builds passed
 2026-12-12 12:33 WIB — [sdk-mcp] — fixed first CodeRabbit review round — documented 503 signal-card semantics and corrected the MCP launcher recovery command
 2026-12-12 12:43 WIB — [sdk-mcp] — fixed second CodeRabbit SDK review round — documented lookalike caution behavior and fully validated 503 signal cards; 9/9 SDK tests and a live signal check passed
+2026-12-12 12:45 WIB — [sdk-mcp] — hardened metered SDK requests — API keys now require HTTPS and reject redirects; 10/10 mock-HTTP SDK tests passed
 
 ## CodeRabbit findings
 
