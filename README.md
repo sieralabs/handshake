@@ -167,6 +167,78 @@ Both packages build from the repository root with `npm install && npm run build:
 
 ---
 
+## SDK + MCP Tutorial
+
+### 1. Install and build
+
+Clone the repository and build both workspace packages:
+
+```bash
+git clone https://github.com/sieralabs/handshake.git
+cd handshake
+npm install
+npm run build:packages
+```
+
+To use the SDK from another local project, install the folder directly after building it:
+
+```bash
+npm install /path/to/handshake/sdk
+```
+
+### 2. SDK quickstart
+
+Save this as `quickstart.mjs` in the repository root after the build, then run `node quickstart.mjs`:
+
+```js
+import { HandshakeClient } from "@handshake/sdk";
+
+const client = new HandshakeClient();
+
+const health = await client.health();
+console.log(`${health.service}: ${health.status}`);
+
+const signal = await client.signal("DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+console.log(`${signal.mint}: ${signal.status}, score ${signal.score}`);
+```
+
+The example uses the live public API by default. Pass `new HandshakeClient({ apiKey: "hs_live_YOUR_KEY" })` only if you have a metered key; do not commit real keys.
+
+### 3. Run the MCP server
+
+After `npm install && npm run build:packages`, start the stdio server from the repository root:
+
+```bash
+node mcp/dist/index.js
+```
+
+MCP client configuration (use the absolute path to your checkout):
+
+```json
+{
+  "mcpServers": {
+    "handshake": {
+      "command": "node",
+      "args": ["/absolute/path/to/handshake/mcp/dist/index.js"],
+      "env": {
+        "HANDSHAKE_BASE_URL": "https://handshake.sieralabs.com"
+      }
+    }
+  }
+}
+```
+
+`HANDSHAKE_BASE_URL` is optional because it defaults to the live service. Add `"HANDSHAKE_API_KEY": "hs_live_YOUR_KEY"` to `env` only when using a real metered key.
+
+### 4. MCP tools
+
+| Tool | Description |
+| --- | --- |
+| `handshake_health` | Get Handshake service liveness, version, and timestamp. |
+| `handshake_signal` | Get the pre-sign risk signal for a canonical Solana token mint, including status, score, checks, provider evidence, freshness, and errors. |
+
+---
+
 ## Architecture
 
 ```text
