@@ -1,0 +1,26 @@
+{
+  "name": "@handshake/mcp",
+  "version": "0.1.0",
+  "description": "Stdio MCP server for the public Handshake API",
+  "type": "module",
+  "bin": {
+    "handshake-mcp": "./bin/handshake-mcp.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@handshake/sdk": "0.1.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3"
+  }
+}
