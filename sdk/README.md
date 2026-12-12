@@ -13,23 +13,23 @@ Wallet authentication, key management, billing, and Solana transaction relay end
 
 ## Install and build
 
-This package is not published to the npm registry. From this repository checkout:
+Install the published SDK from npm:
+
+```bash
+npm install @sieralabshandshake/sdk
+```
+
+Or build from a repository checkout:
 
 ```bash
 npm install
 npm run build:sdk
 ```
 
-To use it from another local project, install the folder directly:
-
-```bash
-npm install /path/to/handshake/sdk
-```
-
 ## Usage
 
 ```ts
-import { HandshakeClient } from "@handshake/sdk";
+import { HandshakeClient } from "@sieralabshandshake/sdk";
 
 const client = new HandshakeClient();
 

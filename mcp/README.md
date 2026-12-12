@@ -1,6 +1,6 @@
 # Handshake MCP server
 
-Stdio MCP server exposing the verified public Handshake API endpoints as tools. It uses the local `@handshake/sdk` client.
+Stdio MCP server exposing the verified public Handshake API endpoints as tools. It uses the local `@sieralabshandshake/sdk` client.
 
 ## Build
 

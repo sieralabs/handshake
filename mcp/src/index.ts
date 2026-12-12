@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 
-import { HandshakeClient } from "@handshake/sdk";
+import { HandshakeClient } from "@sieralabshandshake/sdk";
 
 const client = new HandshakeClient({
   baseUrl: process.env.HANDSHAKE_BASE_URL,
