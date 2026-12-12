@@ -188,7 +188,7 @@ export function SiteFooter() {
           </svg>
           <span>arch</span>
         </Link>
-        <Link href="/dashboard" className={`dock-tab ${pathname === '/dashboard' ? 'dock-tab-accent' : ''}`}>
+        <Link href="/dashboard" className="dock-tab">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="5" width="16" height="14" rx="3" />
             <path d="M8 12h4m-2-2v4M15.5 12h.01" />
