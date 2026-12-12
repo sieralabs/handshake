@@ -4,12 +4,15 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "sdk"
+    "sdk",
+    "mcp"
   ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "build:sdk": "npm run build --workspace @handshake/sdk",
+    "build:mcp": "npm run build --workspace @handshake/mcp",
+    "build:packages": "npm run build:sdk && npm run build:mcp",
     "start": "next start",
     "e2e": "playwright test",
     "lint": "eslint . --max-warnings=0",
