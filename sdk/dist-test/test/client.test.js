@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { HandshakeApiError, HandshakeClient } from "../src/index.js";
+function mockFetch(payload, status = 200) {
+    const calls = [];
+    const fetchMock = async (input, init) => {
+        calls.push({ url: String(input), init });
+        return new Response(typeof payload === "string" ? payload : JSON.stringify(payload), {
+            status,
+            headers: { "content-type": "application/json" },
+        });
+    };
+    return { fetchMock: fetchMock, calls };
+}
+test("health calls the public health endpoint without an API key", async () => {
+    const payload = { status: "ok", service: "handshake", version: "0.1.0", timestamp: "now" };
+    const { fetchMock, calls } = mockFetch(payload);
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test/", apiKey: "hs_live_test", fetch: fetchMock });
+    const result = await client.health();
+    assert.deepEqual(result, payload);
+    assert.equal(calls[0]?.url, "https://api.example.test/api/health");
+    const headers = calls[0]?.init?.headers;
+    assert.equal(headers.get("x-api-key"), null);
+    assert.equal(headers.get("accept"), "application/json");
+});
+test("signal encodes the mint path segment and forwards the API key", async () => {
+    const { fetchMock, calls } = mockFetch({ mint: "mint", status: "verified" });
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test", apiKey: "hs_live_test", fetch: fetchMock });
+    await client.signal("mint/with spaces");
+    const url = new URL(calls[0].url);
+    assert.equal(url.pathname, "/api/signal/mint%2Fwith%20spaces");
+    const headers = calls[0]?.init?.headers;
+    assert.equal(headers.get("x-api-key"), "hs_live_test");
+});
+test("baseUrl path prefixes are preserved", async () => {
+    const { fetchMock, calls } = mockFetch({ status: "ok", service: "handshake", version: "0", timestamp: "now" });
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test/prefix/", fetch: fetchMock });
+    await client.health();
+    assert.equal(calls[0]?.url, "https://api.example.test/prefix/api/health");
+});
+test("fetch is invoked without the client as its receiver", async () => {
+    let receiver = "not-called";
+    function fetchMock() {
+        receiver = this;
+        return Promise.resolve(new Response(JSON.stringify({ status: "ok", service: "handshake", version: "0", timestamp: "now" })));
+    }
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+    await client.health();
+    assert.equal(receiver, undefined);
+});
+test("HTTP errors expose status, code, detail, and body", async () => {
+    const errorBody = { error: { code: "invalid_mint", message: "mint must be canonical" } };
+    const { fetchMock } = mockFetch(errorBody, 400);
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+    const error = await client.signal("bad").catch((caught) => caught);
+    assert.ok(error instanceof HandshakeApiError);
+    assert.equal(error.status, 400);
+    assert.equal(error.code, "invalid_mint");
+    assert.equal(error.detail, "mint must be canonical");
+    assert.deepEqual(error.body, errorBody);
+});
+test("non-JSON HTTP errors expose the response text", async () => {
+    const { fetchMock } = mockFetch("upstream unavailable", 503);
+    const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+    await assert.rejects(client.health(), (error) => {
+        assert.ok(error instanceof HandshakeApiError);
+        assert.equal(error.status, 503);
+        assert.equal(error.detail, "upstream unavailable");
+        return true;
+    });
+});
