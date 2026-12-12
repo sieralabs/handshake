@@ -1,8 +1,14 @@
 # @sieralabshandshake/mcp
 
-Stdio MCP server exposing the verified public Handshake API endpoints as tools. It uses the `@sieralabshandshake/sdk` client and runs from the compiled repository workspace.
+Stdio MCP server exposing the verified public Handshake API endpoints as tools. Published on npm and powered by `@sieralabshandshake/sdk`.
 
-## Build
+## Run published package
+
+```bash
+npx -y @sieralabshandshake/mcp
+```
+
+## Build from source
 
 From the repository root:
 
@@ -10,15 +16,8 @@ From the repository root:
 npm install
 npm run build:sdk
 npm run build:mcp
-```
-
-## Run
-
-```bash
 node mcp/dist/index.js
 ```
-
-After a clean install and build, the workspace bin is also available as `./node_modules/.bin/handshake-mcp`.
 
 Optional environment variables:
 
@@ -27,14 +26,12 @@ Optional environment variables:
 
 ## MCP client configuration
 
-Use an absolute path for this repository checkout:
-
 ```json
 {
   "mcpServers": {
     "handshake": {
-      "command": "node",
-      "args": ["/absolute/path/to/handshake/mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@sieralabshandshake/mcp"],
       "env": {
         "HANDSHAKE_BASE_URL": "https://handshake.sieralabs.com"
       }

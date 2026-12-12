@@ -160,7 +160,7 @@ curl -sS -i -H "X-API-Key: hs_live_YOUR_KEY" \
 ## TypeScript SDK & MCP Server
 
 - [`sdk/`](sdk/) (`@sieralabshandshake/sdk`) — typed TypeScript client published on npm for the verified public API endpoints (`GET /api/health` and `GET /api/signal/:mint`), with mock-HTTP tests.
-- [`mcp/`](mcp/) (`@sieralabshandshake/mcp`) — workspace stdio MCP server exposing those endpoints as MCP tools, with a client configuration snippet.
+- [`mcp/`](mcp/) (`@sieralabshandshake/mcp`) — stdio MCP server published on npm exposing those endpoints as MCP tools, with an `npx` client configuration snippet.
 
 Both packages build from the repository root with `npm install && npm run build:packages`. Wallet-authenticated billing, key-management, and transaction endpoints are intentionally outside the SDK and MCP surfaces.
 
@@ -205,20 +205,20 @@ The example uses the live public API by default. Pass `new HandshakeClient({ api
 
 ### 3. Run the MCP server
 
-After `npm install && npm run build:packages`, start the stdio server from the repository root:
+Run the published `@sieralabshandshake/mcp` server over stdio via `npx`:
 
 ```bash
-node mcp/dist/index.js
+npx -y @sieralabshandshake/mcp
 ```
 
-MCP client configuration (use the absolute path to your checkout):
+MCP client configuration:
 
 ```json
 {
   "mcpServers": {
     "handshake": {
-      "command": "node",
-      "args": ["/absolute/path/to/handshake/mcp/dist/index.js"],
+      "command": "npx",
+      "args": ["-y", "@sieralabshandshake/mcp"],
       "env": {
         "HANDSHAKE_BASE_URL": "https://handshake.sieralabs.com"
       }
@@ -226,6 +226,8 @@ MCP client configuration (use the absolute path to your checkout):
   }
 }
 ```
+
+Or run from a local source build (`npm install && npm run build:packages`, then `node mcp/dist/index.js`).
 
 `HANDSHAKE_BASE_URL` is optional because it defaults to the live service. Add `"HANDSHAKE_API_KEY": "hs_live_YOUR_KEY"` to `env` only when using a real metered key.
 
