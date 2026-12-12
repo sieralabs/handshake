@@ -94,6 +94,9 @@ export class HandshakeClient {
   }
 
   async signal(mint: string): Promise<SignalCard> {
+    if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
+      throw new TypeError("signal mint must be 32-44 base58 characters");
+    }
     return this.request<SignalCard>(`/api/signal/${encodeURIComponent(mint)}`, { sendApiKey: true });
   }
 

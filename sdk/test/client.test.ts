@@ -35,15 +35,26 @@ test("health calls the public health endpoint without an API key", async () => {
 });
 
 test("signal encodes the mint path segment and forwards the API key", async () => {
-  const { fetchMock, calls } = mockFetch({ mint: "mint", status: "verified" });
+  const mint = "1".repeat(32);
+  const { fetchMock, calls } = mockFetch({ mint, status: "verified" });
   const client = new HandshakeClient({ baseUrl: "https://api.example.test", apiKey: "hs_live_test", fetch: fetchMock });
 
-  await client.signal("mint/with spaces");
+  await client.signal(mint);
 
   const url = new URL(calls[0]!.url);
-  assert.equal(url.pathname, "/api/signal/mint%2Fwith%20spaces");
+  assert.equal(url.pathname, `/api/signal/${mint}`);
   const headers = calls[0]?.init?.headers as Headers;
   assert.equal(headers.get("x-api-key"), "hs_live_test");
+});
+
+test("signal rejects malformed mints before path normalization", async () => {
+  const { fetchMock, calls } = mockFetch({ status: "verified" });
+  const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
+
+  for (const mint of ["", ".", "..", "mint/with spaces", "short"]) {
+    await assert.rejects(client.signal(mint), /32-44 base58 characters/);
+  }
+  assert.equal(calls.length, 0);
 });
 
 test("baseUrl path prefixes are preserved", async () => {
@@ -73,7 +84,7 @@ test("HTTP errors expose status, code, detail, and body", async () => {
   const { fetchMock } = mockFetch(errorBody, 400);
   const client = new HandshakeClient({ baseUrl: "https://api.example.test", fetch: fetchMock });
 
-  const error = await client.signal("bad").catch((caught: unknown) => caught);
+  const error = await client.signal("1".repeat(32)).catch((caught: unknown) => caught);
 
   assert.ok(error instanceof HandshakeApiError);
   assert.equal(error.status, 400);
