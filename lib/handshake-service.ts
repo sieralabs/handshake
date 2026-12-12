@@ -230,3 +230,19 @@ export const handshakeService: HandshakeService = {
     }
   }
 };
+
+export function isIssuerManagedCaution(result: TokenVerificationResult | null): boolean {
+  if (!result || result.status !== 'Caution') return false;
+  const hasFiniteMarket = typeof result.market?.priceUsd === 'number' && Number.isFinite(result.market.priceUsd);
+  const activeMint = Boolean(result.onChain?.mintAuthority);
+  const activeFreeze = Boolean(result.onChain?.freezeAuthority);
+  const hasOtherWarningOrNegative = Boolean(
+    result.checks?.some(
+      (c) =>
+        (c.severity === 'warning' || c.severity === 'negative') &&
+        c.code !== 'ACTIVE_MINT_AUTHORITY' &&
+        c.code !== 'ACTIVE_FREEZE_AUTHORITY'
+    )
+  );
+  return activeMint && activeFreeze && hasFiniteMarket && !hasOtherWarningOrNegative;
+}

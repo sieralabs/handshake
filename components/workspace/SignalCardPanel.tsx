@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import './signal-card.css';
 import { TOKEN_2022_PROGRAM_ID, TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import type { TokenVerificationResult } from '../../lib/handshake-service';
+import { isIssuerManagedCaution, type TokenVerificationResult } from '../../lib/handshake-service';
 import type { SignalCheck } from '../../lib/signal-card';
 import type { WorkspaceMode } from '../../hooks/useMintInspection';
 import { copyTextSafe, formatSupply, formatTime, formatUsd, shorten } from '../../lib/format';
@@ -105,6 +105,7 @@ export function SignalCardPanel({
   const hasUnknownPermDelegate = Boolean(result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN'));
   const hasSymbolMismatch = Boolean(result?.checks?.some((c) => c.code === 'SYMBOL_MISMATCH'));
   const hasNoMarket = Boolean(result?.checks?.some((c) => c.code === 'NO_MARKET'));
+  const issuerManagedCaution = isIssuerManagedCaution(result);
   const verdictScoreNote =
     state === 'genuine'
       ? bothRevoked
@@ -115,7 +116,13 @@ export function SignalCardPanel({
           ? `Override: KNOWN_LOOKALIKE · Score (${scoreValue ?? '—'}) reflects 0/40 market pts and never clears a spoof block`
           : `Override: KNOWN_LOOKALIKE · Numeric score (${scoreValue ?? '—'}) never clears a copycat block`
         : state === 'caution' && activeMintAuth && activeFreezeAuth
-          ? 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
+          ? issuerManagedCaution
+            ? 'Priced market & RPC returned (no listed lookalike) · Active Mint (−30) & Freeze (−30) keys leave 0/60 authority pts'
+            : hasSymbolMismatch
+              ? 'Authority deductions (−60) + symbol divergence (−25) applied'
+              : hasPermDelegate
+                ? 'Authority deductions (−60) + Token-2022 permanentDelegate override'
+                : 'Authority deductions: −30 Mint · −30 Freeze (0/60 authority pts)'
           : state === 'caution' && (activeMintAuth || activeFreezeAuth)
             ? 'Authority penalty (−30 pts) applied · Explicit confirmation required'
             : state === 'caution' && hasPermDelegate
