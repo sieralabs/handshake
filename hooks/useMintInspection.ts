@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildSolanaPayTransferRequest } from '../lib/solana/pay';
 import { walletAddress, type WalletSelection } from '../lib/solana/wallet';
-import { handshakeService, type TokenVerificationResult, type VerificationStatus } from '../lib/handshake-service';
+import { handshakeService, isIssuerManagedCaution, type TokenVerificationResult, type VerificationStatus } from '../lib/handshake-service';
 import { RECENT_STORAGE_KEY } from '../lib/handshake-content';
 import { copyTextSafe, formatUsd, isValidMintFormat, shareUrlFor, shorten, type RecentEntry } from '../lib/format';
 
@@ -80,15 +80,17 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
       result?.checks?.some((c) => c.code === 'PERMANENT_DELEGATE_UNKNOWN')
     );
 
-    const hasMarketData = result?.market?.priceUsd !== undefined;
-    const isIssuerManagedCaution =
-      activeMint && activeFreeze && hasMarketData && !hasPermDelegate && !hasSymbolMismatch;
+    const issuerManagedCaution = isIssuerManagedCaution(result);
 
     const cautionText =
       activeMint && activeFreeze
-        ? hasMarketData
-          ? 'Genuine issuer assets (e.g. Circle USDC) score 40/100 because active Mint (−30) and Freeze (−30) keys stay callable on-chain (0/60 authority pts) — market and lookalike checks pass.'
-          : 'Mint (−30) and Freeze (−30) authorities are active, leaving 0/60 authority points — issuer keys can mint or freeze balances even on authentic tokens.'
+        ? issuerManagedCaution
+          ? `Genuine issuer assets (e.g. Circle USDC) score ${result?.score ?? 40}/100 because active Mint (−30) and Freeze (−30) keys stay callable on-chain (0/60 authority pts) — market and lookalike checks pass.`
+          : hasSymbolMismatch
+            ? `Mint (−30), Freeze (−30), and CoinGecko vs on-chain symbol mismatch (−25) lower this score (${result?.score ?? '—'}/100) — verify canonical identity before signing.`
+            : hasPermDelegate
+              ? 'Active Mint/Freeze keys plus a Token-2022 permanent delegate were detected — issuer keys can mint, freeze, or transfer holder balances.'
+              : 'Mint (−30) and Freeze (−30) authorities are active, leaving 0/60 authority points — issuer keys can mint or freeze balances.'
         : activeMint
           ? 'Active mint authority (-30 pts) — issuer can mint additional supply even when market identity is valid.'
           : activeFreeze
@@ -113,7 +115,7 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
           : 'CoinGecko market context and Solana RPC evidence align cleanly; no active mint or freeze authority was reported.'
       },
       Caution: {
-        label: isIssuerManagedCaution ? 'Caution · issuer keys active' : 'Caution · active risk',
+        label: issuerManagedCaution ? 'Caution · issuer keys active' : 'Caution · active risk',
         text: cautionText
       },
       LookalikeRisk: {

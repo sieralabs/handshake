@@ -262,7 +262,7 @@ test.describe('Signal Card browser flow', () => {
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
 
     const card = page.locator('.result-card');
-    await expect(card.getByText('Caution · active risk')).toBeVisible();
+    await expect(card.getByText('Caution · issuer keys active')).toBeVisible();
     await expect(card.getByRole('heading', { name: /USD Coin/ })).toBeVisible();
     await expect(card.locator('.score-badge').getByText('40', { exact: true })).toBeVisible();
     await expect(card.getByText('Mint authority active')).toBeVisible();
@@ -287,7 +287,7 @@ test.describe('Signal Card browser flow', () => {
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
 
     const card = page.locator('.result-card');
-    await expect(card.getByText('Caution · active risk')).toBeVisible();
+    await expect(card.getByText('Caution · issuer keys active')).toBeVisible();
     await expect(card.locator('.score-badge').getByText('40', { exact: true })).toBeVisible();
     await expect(card.getByText('Mint authority active')).toBeVisible();
     await expect(card.getByText('Freeze authority active')).toBeVisible();
@@ -526,7 +526,7 @@ test.describe('Safe SPL send', () => {
     await page.getByLabel('Recipient wallet address').fill(RECIPIENT);
     await page.getByLabel('Send on network').selectOption('devnet');
     await page.getByRole('button', { name: 'Inspect this mint' }).click();
-    await expect(page.locator('.result-card').getByText('Caution · active risk')).toBeVisible();
+    await expect(page.locator('.result-card').getByText('Caution · issuer keys active')).toBeVisible();
 
     const gate = page.getByRole('group', { name: 'Risk confirmation' });
     await expect(gate).toContainText('Mint authority is active.');
@@ -725,7 +725,7 @@ test.describe('Safe SPL send', () => {
       await p.getByLabel('Recipient wallet address').fill(RECIPIENT);
       await p.getByLabel('Send on network').selectOption('devnet');
       await p.getByRole('button', { name: 'Inspect this mint' }).click();
-      await expect(p.locator('.result-card').getByText('Caution · active risk')).toBeVisible();
+      await expect(p.locator('.result-card').getByText('Caution · issuer keys active')).toBeVisible();
       await p.getByRole('group', { name: 'Risk confirmation' }).getByLabel('I reviewed these warnings and still want to send this token.').check();
     }
 
