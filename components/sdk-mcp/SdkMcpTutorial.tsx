@@ -123,8 +123,9 @@ export function SdkMcpTutorial() {
           <p className="docs-kicker">STEP 01 · INSTALL</p>
           <h2 id="install-title">Install the SDK from npm or build from source.</h2>
           <p>
-            Install <code>@sieralabshandshake/sdk</code> directly from npm, or build both workspace packages from a
-            local checkout of this repository.
+            Install <code>@sieralabshandshake/sdk</code> directly from npm, or build both workspace packages (
+            <code>@sieralabshandshake/sdk</code> and <code>@sieralabshandshake/mcp</code>) from a local checkout of this
+            repository.
           </p>
           <CodeBlock
             label="Terminal · install published SDK"
@@ -164,8 +165,9 @@ export function SdkMcpTutorial() {
           <p className="docs-kicker">STEP 03 · MCP SERVER</p>
           <h2 id="mcp-title">Run the stdio server and connect your client.</h2>
           <p>
-            After <code>npm install</code> and <code>npm run build:packages</code>, start the MCP server from the
-            repository root. It stays attached to stdio for the MCP client.
+            After <code>npm install</code> and <code>npm run build:packages</code>, start the{' '}
+            <code>@sieralabshandshake/mcp</code> stdio server from the repository root. It stays attached to stdio for
+            the MCP client.
           </p>
           <CodeBlock
             label="Terminal · run MCP server"

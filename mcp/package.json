@@ -1,5 +1,5 @@
 {
-  "name": "@handshake/mcp",
+  "name": "@sieralabshandshake/mcp",
   "version": "0.1.0",
   "description": "Stdio MCP server for the public Handshake API",
   "type": "module",
@@ -15,7 +15,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@sieralabshandshake/sdk": "0.1.0",
+    "@sieralabshandshake/sdk": "0.1.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^4.6.7"
   },

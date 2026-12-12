@@ -159,8 +159,8 @@ curl -sS -i -H "X-API-Key: hs_live_YOUR_KEY" \
 
 ## TypeScript SDK & MCP Server
 
-- [`sdk/`](sdk/) — typed TypeScript client for the verified public API endpoints (`GET /api/health` and `GET /api/signal/:mint`), with mock-HTTP tests.
-- [`mcp/`](mcp/) — stdio MCP server exposing those endpoints as MCP tools, with a client configuration snippet.
+- [`sdk/`](sdk/) (`@sieralabshandshake/sdk`) — typed TypeScript client published on npm for the verified public API endpoints (`GET /api/health` and `GET /api/signal/:mint`), with mock-HTTP tests.
+- [`mcp/`](mcp/) (`@sieralabshandshake/mcp`) — workspace stdio MCP server exposing those endpoints as MCP tools, with a client configuration snippet.
 
 Both packages build from the repository root with `npm install && npm run build:packages`. Wallet-authenticated billing, key-management, and transaction endpoints are intentionally outside the SDK and MCP surfaces.
 
