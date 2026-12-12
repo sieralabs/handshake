@@ -117,7 +117,7 @@ export function SignalCardPanel({
           : `Override: KNOWN_LOOKALIKE · Numeric score (${scoreValue ?? '—'}) never clears a copycat block`
         : state === 'caution' && activeMintAuth && activeFreezeAuth
           ? issuerManagedCaution
-            ? 'Market & lookalike checks pass · Active Mint (−30) & Freeze (−30) issuer keys leave 0/60 authority pts'
+            ? 'Priced market & RPC returned (no listed lookalike) · Active Mint (−30) & Freeze (−30) keys leave 0/60 authority pts'
             : hasSymbolMismatch
               ? 'Authority deductions (−60) + symbol divergence (−25) applied'
               : hasPermDelegate

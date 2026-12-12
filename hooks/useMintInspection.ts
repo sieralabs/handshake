@@ -85,7 +85,7 @@ export function useMintInspection({ wallet, onResetSend }: UseMintInspectionOpti
     const cautionText =
       activeMint && activeFreeze
         ? issuerManagedCaution
-          ? `Genuine issuer assets (e.g. Circle USDC) score ${result?.score ?? 40}/100 because active Mint (−30) and Freeze (−30) keys stay callable on-chain (0/60 authority pts) — market and lookalike checks pass.`
+          ? `CoinGecko pricing and RPC evidence returned with no listed lookalike match; score is ${result?.score ?? 40}/100 because Mint (−30) and Freeze (−30) keys remain active on-chain (expected on issuer-controlled assets like Circle USDC).`
           : hasSymbolMismatch
             ? `Mint (−30), Freeze (−30), and CoinGecko vs on-chain symbol mismatch (−25) lower this score (${result?.score ?? '—'}/100) — verify canonical identity before signing.`
             : hasPermDelegate
