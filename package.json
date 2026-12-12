@@ -11,7 +11,7 @@
     "dev": "next dev",
     "build": "next build",
     "build:sdk": "npm run build --workspace @sieralabshandshake/sdk",
-    "build:mcp": "npm run build --workspace @handshake/mcp",
+    "build:mcp": "npm run build --workspace @sieralabshandshake/mcp",
     "build:packages": "npm run build:sdk && npm run build:mcp",
     "start": "next start",
     "e2e": "playwright test",
