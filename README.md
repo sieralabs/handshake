@@ -17,7 +17,7 @@ https://github.com/user-attachments/assets/53691eea-6d93-4729-9f35-38db9a93859f
   <a href="https://www.coingecko.com/en/api"><img src="https://img.shields.io/badge/Data-CoinGecko_API-8DC63F?style=flat-square&logo=coingecko&logoColor=white" alt="CoinGecko API" /></a>
   <a href="https://solana.com"><img src="https://img.shields.io/badge/Solana-Mainnet_USDC_%2B_SPL_Token--2022-9945FF?style=flat-square&logo=solana&logoColor=white" alt="Solana" /></a>
   <a href="https://superteam.fun"><img src="https://img.shields.io/badge/Track-Superteam_x_CoinGecko-ff9640?style=flat-square" alt="Superteam x CoinGecko Track" /></a>
-  <a href="#verify--tests"><img src="https://img.shields.io/badge/Tests-81_Vitest_%2B_8_Smoke_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
+  <a href="#verify--tests"><img src="https://img.shields.io/badge/Tests-82_Vitest_%2B_9_Node_%2B_11_SDK_Passing-10b981?style=flat-square" alt="Tests Passing" /></a>
   <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16_+_TypeScript-3178c6?style=flat-square&logo=next.js&logoColor=white" alt="Next.js 16" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" /></a>
 </p>
@@ -296,7 +296,7 @@ cp .env.example .env
 | `COINGECKO_BASE_URL` | Yes | `https://api.coingecko.com/api/v3` or `https://pro-api.coingecko.com/api/v3`. |
 | `HELIUS_API_KEY` | Yes | Server-side Helius credential for authority & holder evidence. |
 | `HELIUS_BASE_URL` | No | Defaults to `https://api-mainnet.helius-rpc.com`. |
-| `HANDSHAKE_DB_PATH` | Yes in prod | Absolute path to persistent SQLite DB (e.g. `/srv/handshake/shared/handshake.sqlite`). |
+| `HANDSHAKE_DB_PATH` | Yes in prod | Unset locally (defaults to `.data/handshake.sqlite`); set an absolute path outside immutable release folders in prod (e.g. `/srv/handshake/shared/handshake.sqlite`). |
 | `HANDSHAKE_SIWS_DOMAIN` | No | Canonical domain bound into SIWS messages (defaults to `handshake.sieralabs.com`). |
 | `HANDSHAKE_TREASURY` | No | Mainnet USDC treasury owner address (supports off-curve PDAs). |
 | `SOLANA_MAINNET_RPC_URL` | No | Server-side Solana Mainnet RPC for billing verification. |
@@ -323,7 +323,7 @@ Open **`http://127.0.0.1:3000/`** for the Token Inspector and **`http://127.0.0.
 ```bash
 npm run lint                  # ESLint (--max-warnings=0)
 npm run typecheck             # Strict TypeScript check
-npm test                      # Vitest suite (11 files, 81 tests) + Node smoke tests (8 tests)
+npm test                      # Vitest suite (12 files, 82 tests) + Node tests (9 tests) + SDK tests (11 tests)
 npm run build                 # Next.js production build
 npx playwright install chromium  # One-time Chromium download for local E2E runs
 npm run e2e                   # Playwright browser E2E suite (CI runs against production build on port 3101)
