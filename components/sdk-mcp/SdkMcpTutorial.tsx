@@ -229,6 +229,12 @@ export function SdkMcpTutorial() {
             <Link href="/docs#signal-api" className="ghost-pill-btn">
               Signal API Docs →
             </Link>
+            <a href="/api/docs" className="ghost-pill-btn">
+              Swagger UI →
+            </a>
+            <a href="/api/docs/json" className="ghost-pill-btn">
+              OpenAPI JSON →
+            </a>
             <Link href="/dashboard" className="ghost-pill-btn">
               Developer Console →
             </Link>

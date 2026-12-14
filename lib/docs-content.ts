@@ -56,6 +56,9 @@ export const DOC_SECTIONS: readonly DocSection[] = [
     ],
     links: [
       { label: 'Try Live Token Inspector', href: '/#check' },
+      { label: 'Interactive Swagger UI (/api/docs)', href: '/api/docs' },
+      { label: 'OpenAPI JSON (/api/docs/json)', href: '/api/docs/json' },
+      { label: 'SDK & MCP Tutorial', href: '/sdk-mcp' },
       { label: 'Explore System Architecture', href: '/architecture' },
       { label: 'Open Developer Console', href: '/dashboard' }
     ]
@@ -179,7 +182,12 @@ export const DOC_SECTIONS: readonly DocSection[] = [
         ['Pro', '10 USDC / mo', '300 req/min', '100,000 / month'],
         ['Institutional', '50 USDC / mo', '1,500 req/min', '2,000,000 / month']
       ]
-    }
+    },
+    links: [
+      { label: 'Open Swagger UI (/api/docs)', href: '/api/docs' },
+      { label: 'Download OpenAPI JSON', href: '/api/docs/json' },
+      { label: 'SDK + MCP Guide', href: '/sdk-mcp' }
+    ]
   },
   {
     id: 'coingecko-and-solana',

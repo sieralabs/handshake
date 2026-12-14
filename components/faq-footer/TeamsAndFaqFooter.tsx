@@ -135,6 +135,8 @@ export function SiteFooter() {
 
           <div className="footer-links">
             <Link href="/docs">Docs</Link>
+            <a href="/api/docs">Swagger API</a>
+            <a href="/api/docs/json">OpenAPI JSON</a>
             <Link href="/sdk-mcp">SDK + MCP</Link>
             <Link href="/architecture">Architecture</Link>
             <Link href="/pitch">Pitch Deck</Link>
@@ -175,12 +177,12 @@ export function SiteFooter() {
           </svg>
           <span>inspect</span>
         </DockHashLink>
-        <DockHashLink onHome={onHome} hash="#markets" className="dock-tab">
+        <Link href="/docs" className={`dock-tab ${pathname === '/docs' ? 'dock-tab-accent' : ''}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-            <path d="M4 18h16M6 14l4-5 4 3 4-6" />
+            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
           </svg>
-          <span>markets</span>
-        </DockHashLink>
+          <span>docs</span>
+        </Link>
         <Link href="/architecture" className={`dock-tab ${pathname === '/architecture' ? 'dock-tab-accent' : ''}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
             <rect x="4" y="4" width="7" height="7" rx="1.5" />

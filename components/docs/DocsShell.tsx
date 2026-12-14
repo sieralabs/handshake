@@ -165,11 +165,17 @@ export function DocsShell() {
           <div className="docs-links-block">
             <h2>Where to go next</h2>
             <div className="docs-links-row">
-              {section.links.map((link) => (
-                <Link key={link.href} href={link.href} className="ghost-pill-btn">
-                  {link.label} →
-                </Link>
-              ))}
+              {section.links.map((link) =>
+                link.href.startsWith('/api/') ? (
+                  <a key={link.href} href={link.href} className="ghost-pill-btn">
+                    {link.label} →
+                  </a>
+                ) : (
+                  <Link key={link.href} href={link.href} className="ghost-pill-btn">
+                    {link.label} →
+                  </Link>
+                )
+              )}
             </div>
           </div>
         )}
