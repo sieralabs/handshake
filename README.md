@@ -267,7 +267,7 @@ handshake/
 │   ├── lib/intelligence/               # Lookalike registry, risk engine, market & chain aggregators
 │   └── lib/billing/                    # SQLite Keystore (WAL), Ed25519 verifier & Mainnet USDC checker
 ├── tests/ & e2e/                       # Smoke tests + Playwright end-to-end mocked RPC/wallet suite
-└── docs/                               # VPS deployment/rollback runbook & registry provenance sources
+└── docs/                               # VPS deployment/rollback docs & registry provenance sources
 ```
 
 ---
