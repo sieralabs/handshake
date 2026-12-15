@@ -9,6 +9,9 @@ https://github.com/user-attachments/assets/53691eea-6d93-4729-9f35-38db9a93859f
 
 <p>
   <a href="https://handshake.sieralabs.com"><img src="https://img.shields.io/badge/Live_App-handshake.sieralabs.com-ff9640?style=for-the-badge" alt="Live App" /></a>
+  <a href="https://handshake.sieralabs.com/docs"><img src="https://img.shields.io/badge/Docs-Technical_Handbook-3178c6?style=for-the-badge" alt="Technical Docs Handbook" /></a>
+  <a href="https://handshake.sieralabs.com/api/docs"><img src="https://img.shields.io/badge/API_Docs-OpenAPI_3.0.3-10b981?style=for-the-badge" alt="OpenAPI / Swagger 3.0.3 UI" /></a>
+  <a href="https://handshake.sieralabs.com/pitch"><img src="https://img.shields.io/badge/Pitch_Deck-10_Slides-ff9640?style=for-the-badge" alt="10-Slide Pitch Deck" /></a>
   <a href="https://handshake.sieralabs.com/dashboard"><img src="https://img.shields.io/badge/Console-SIWS_%2B_USDC_Billing-9945FF?style=for-the-badge" alt="Developer Console" /></a>
   <a href="https://handshake.sieralabs.com/api/health"><img src="https://img.shields.io/badge/API_Health-Live_JSON-8fbf8f?style=for-the-badge" alt="API Health" /></a>
 </p>
@@ -24,6 +27,10 @@ https://github.com/user-attachments/assets/53691eea-6d93-4729-9f35-38db9a93859f
 
 <p>
   <a href="https://handshake.sieralabs.com">Live App</a> ·
+  <a href="https://handshake.sieralabs.com/docs">Docs</a> ·
+  <a href="https://handshake.sieralabs.com/api/docs">Swagger UI</a> ·
+  <a href="https://handshake.sieralabs.com/api/docs/json">OpenAPI JSON</a> ·
+  <a href="https://handshake.sieralabs.com/pitch">Pitch Deck</a> ·
   <a href="#why-handshake">Why Handshake</a> ·
   <a href="#how-coingecko-api-is-used">How CoinGecko API is used</a> ·
   <a href="#how-solana-is-used">How Solana is used</a> ·
@@ -56,6 +63,10 @@ Built by **SIERA Labs** for the **Superteam × CoinGecko Consumer Track**, **Han
 | Surface | URL | Purpose |
 | :--- | :--- | :--- |
 | **Token Inspector & Safe Send** | [handshake.sieralabs.com](https://handshake.sieralabs.com) | Live Signal Card scoring, 7-day CoinGecko trend, authority checks, exact-byte SPL transfer guard & API tiers |
+| **Technical Docs Handbook (`/docs`)** | [handshake.sieralabs.com/docs](https://handshake.sieralabs.com/docs) | Interactive handbook covering mint inspection, scoring rules, Safe SPL send, Solana Pay, Signal API & USDC billing |
+| **OpenAPI / Swagger 3.0.3 UI (`/api/docs`)** | [handshake.sieralabs.com/api/docs](https://handshake.sieralabs.com/api/docs) | Interactive OpenAPI 3.0.3 Swagger UI for inspecting Handshake API endpoints and schemas |
+| **OpenAPI 3.0.3 JSON Spec (`/api/docs/json`)** | [handshake.sieralabs.com/api/docs/json](https://handshake.sieralabs.com/api/docs/json) | Machine-readable OpenAPI 3.0.3 JSON specification |
+| **10-Slide Pitch Deck (`/pitch`)** | [handshake.sieralabs.com/pitch](https://handshake.sieralabs.com/pitch) | Interactive 10-slide product, architecture, and business-model pitch deck |
 | **Architecture & Rules (`/architecture`)** | [handshake.sieralabs.com/architecture](https://handshake.sieralabs.com/architecture) | Dedicated breakdown of CoinGecko endpoints, Solana on-chain guards, deterministic deductions & FAQ |
 | **Developer Console (`/dashboard`)** | [handshake.sieralabs.com/dashboard](https://handshake.sieralabs.com/dashboard) | Passwordless Ed25519 SIWS login (Solflare / Phantom), self-serve keys, live API tester & Mainnet USDC checkout |
 | **Signal Verification API** | [handshake.sieralabs.com/api/signal/:mint](https://handshake.sieralabs.com/api/signal/DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263) | Public (`30 RPM`) and API-key metered (`30–1,500 RPM`) JSON risk payload with rate-limit headers |
